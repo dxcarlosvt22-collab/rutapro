@@ -1,0 +1,2031 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="RutaPro" />
+  <title>RutaPro — Control de Taxi por Aplicativo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .glass-nav {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(3px);
+    }
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in {
+      animation: fadeInUp 0.22s ease-out;
+    }
+    .safe-pb {
+      padding-bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px));
+    }
+    .safe-nav-pb {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- AUTH SCREEN (Inicio de sesión / Registro) -->
+  <div id="auth-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-50 via-emerald-50/40 to-slate-100">
+    <div class="w-full max-w-sm bg-white rounded-3xl shadow-xl border border-slate-200/80 p-6 space-y-5 animate-in">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-lg shadow-brand-600/25">
+          <i data-lucide="car" class="w-7 h-7"></i>
+        </div>
+        <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">RutaPro</h1>
+        <p class="text-xs text-slate-500">Control de Taxi · Chimbote · S/</p>
+      </div>
+
+      <!-- Mode Toggle -->
+      <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+        <button id="auth-tab-login" type="button" class="py-2 rounded-lg bg-white text-slate-900 shadow-sm transition">
+          Iniciar sesión
+        </button>
+        <button id="auth-tab-signup" type="button" class="py-2 rounded-lg text-slate-500 hover:text-slate-800 transition">
+          Crear cuenta
+        </button>
+      </div>
+
+      <form id="auth-form" class="space-y-3.5">
+        <div>
+          <label for="auth-email" class="block text-xs font-semibold text-slate-600 mb-1">Correo electrónico</label>
+          <input id="auth-email" type="email" autocomplete="email" required placeholder="tu@correo.com"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none" />
+        </div>
+        <div>
+          <label for="auth-password" class="block text-xs font-semibold text-slate-600 mb-1">Contraseña</label>
+          <input id="auth-password" type="password" autocomplete="current-password" required minlength="6" placeholder="Mínimo 6 caracteres"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none" />
+        </div>
+
+        <div id="auth-message" class="hidden text-xs font-medium rounded-xl px-3 py-2 border"></div>
+
+        <button id="btn-auth-submit" type="submit"
+          class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition">
+          Ingresar
+        </button>
+      </form>
+
+      <div id="auth-local-box" class="pt-3 border-t border-slate-100 text-center space-y-2">
+        <p id="auth-config-note" class="text-[11px] text-slate-400">
+          Modo vista previa: agrega tu URL y clave pública <code class="bg-slate-100 px-1 rounded">anon</code> de Supabase en el archivo para activar cuentas reales.
+        </p>
+        <button id="btn-continue-local" type="button"
+          class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+          Usar en modo local (sin cuenta)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP SHELL -->
+  <div id="app-shell" class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200/80">
+    <div class="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shadow-brand-600/20 shrink-0">
+          <i data-lucide="car" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-bold text-slate-900 leading-tight truncate">RutaPro</h1>
+          <p class="text-[11px] font-medium text-slate-500 leading-tight truncate">Chimbote · Taxi · S/</p>
+        </div>
+      </div>
+
+
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 pt-4 safe-pb">
+
+    <!-- Demo Banner (visible only while sample data is active) -->
+    <div id="demo-banner" class="hidden mb-4 p-3 rounded-2xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+      <div class="flex items-center gap-2 min-w-0">
+        <i data-lucide="sparkles" class="w-4 h-4 text-amber-600 shrink-0"></i>
+        <span>Mostrando <strong>datos de ejemplo</strong> para probar los gráficos. Puedes borrarlos cuando empieces.</span>
+      </div>
+      <button id="btn-clear-demo" type="button"
+        class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold transition shrink-0">
+        Borrar ejemplos
+      </button>
+    </div>
+
+    <!-- TAB: RESUMEN (CENTER) -->
+    <section id="tab-resumen" class="tab-panel space-y-4">
+      <!-- Period Filter -->
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-lg font-bold text-slate-900">Resumen</h2>
+        <div class="inline-flex bg-slate-200/70 p-1 rounded-xl gap-0.5 text-xs font-semibold" id="period-selector">
+          <button type="button" data-period="today" class="period-btn px-2.5 py-1.5 rounded-lg transition">Hoy</button>
+          <button type="button" data-period="7d" class="period-btn px-2.5 py-1.5 rounded-lg transition">7 días</button>
+          <button type="button" data-period="month" class="period-btn px-2.5 py-1.5 rounded-lg transition">Mes</button>
+          <button type="button" data-period="all" class="period-btn px-2.5 py-1.5 rounded-lg transition">Todo</button>
+        </div>
+      </div>
+
+      <!-- Quick Action Grid -->
+      <div class="grid grid-cols-4 gap-2">
+        <button type="button" data-quick="trip"
+          class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 hover:border-brand-300 hover:bg-brand-50/40 active:scale-[0.98] transition shadow-sm">
+          <div class="w-9 h-9 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center">
+            <i data-lucide="route" class="w-4 h-4"></i>
+          </div>
+          <span class="text-[11px] font-semibold text-slate-700">+ Viaje</span>
+        </button>
+        <button type="button" data-quick="fuel"
+          class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 hover:border-sky-300 hover:bg-sky-50/40 active:scale-[0.98] transition shadow-sm">
+          <div class="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
+            <i data-lucide="fuel" class="w-4 h-4"></i>
+          </div>
+          <span class="text-[11px] font-semibold text-slate-700">+ Combust.</span>
+        </button>
+        <button type="button" data-quick="wash"
+          class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 hover:border-violet-300 hover:bg-violet-50/40 active:scale-[0.98] transition shadow-sm">
+          <div class="w-9 h-9 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center">
+            <i data-lucide="droplets" class="w-4 h-4"></i>
+          </div>
+          <span class="text-[11px] font-semibold text-slate-700">+ Lavado</span>
+        </button>
+        <button type="button" data-quick="rental"
+          class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl bg-white border border-slate-200/80 hover:border-amber-300 hover:bg-amber-50/40 active:scale-[0.98] transition shadow-sm">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+            <i data-lucide="key-round" class="w-4 h-4"></i>
+          </div>
+          <span class="text-[11px] font-semibold text-slate-700">+ Alquiler</span>
+        </button>
+      </div>
+
+      <!-- Hero Net Profit Card -->
+      <div id="kpi-hero-card" class="rounded-2xl bg-gradient-to-br from-brand-700 via-brand-600 to-emerald-600 text-white p-5 shadow-md shadow-brand-700/15 transition-colors duration-300">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-medium text-emerald-100 uppercase tracking-wider">Ganancia neta del período</p>
+            <p id="kpi-net-profit" class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-1">S/ 0.00</p>
+            <p id="kpi-profit-margin" class="text-xs text-emerald-100 mt-1">Margen neto: 0%</p>
+          </div>
+          <div id="kpi-profit-badge" class="px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-semibold backdrop-blur-sm">
+            0 viajes
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-4 pt-4 border-t border-white/15 text-xs">
+          <div>
+            <p class="text-emerald-100/90">Cobrado bruto</p>
+            <p id="kpi-gross" class="font-bold text-sm mt-0.5">S/ 0.00</p>
+          </div>
+          <div>
+            <p class="text-emerald-100/90">Comisión app</p>
+            <p id="kpi-commission" class="font-bold text-sm mt-0.5">-S/ 0.00</p>
+          </div>
+          <div>
+            <p class="text-emerald-100/90">Gastos oper.</p>
+            <p id="kpi-expenses" class="font-bold text-sm mt-0.5">-S/ 0.00</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Secondary KPI Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
+          <div class="flex items-center gap-1.5 text-slate-500 text-[11px] font-semibold">
+            <i data-lucide="wallet" class="w-3.5 h-3.5 text-brand-600"></i>
+            <span>Ingreso neto viajes</span>
+          </div>
+          <p id="kpi-trip-net" class="text-lg font-bold text-slate-900 mt-1">S/ 0.00</p>
+          <p id="kpi-trip-avg" class="text-[11px] text-slate-500 mt-0.5">Prom: S/ 0.00</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
+          <div class="flex items-center gap-1.5 text-slate-500 text-[11px] font-semibold">
+            <i data-lucide="flame" class="w-3.5 h-3.5 text-sky-600"></i>
+            <span>Combustible</span>
+          </div>
+          <p id="kpi-fuel-total" class="text-lg font-bold text-slate-900 mt-1">S/ 0.00</p>
+          <p id="kpi-fuel-split" class="text-[11px] text-slate-500 mt-0.5 truncate">Gas S/ 0 · Gasol. S/ 0</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
+          <div class="flex items-center gap-1.5 text-slate-500 text-[11px] font-semibold">
+            <i data-lucide="droplets" class="w-3.5 h-3.5 text-violet-600"></i>
+            <span>Lavados</span>
+          </div>
+          <p id="kpi-wash-total" class="text-lg font-bold text-slate-900 mt-1">S/ 0.00</p>
+          <p id="kpi-wash-count" class="text-[11px] text-slate-500 mt-0.5">0 lavados</p>
+        </div>
+
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
+          <div class="flex items-center gap-1.5 text-slate-500 text-[11px] font-semibold">
+            <i data-lucide="key-round" class="w-3.5 h-3.5 text-amber-600"></i>
+            <span>Alquiler</span>
+          </div>
+          <p id="kpi-rental-total" class="text-lg font-bold text-slate-900 mt-1">S/ 0.00</p>
+          <p id="kpi-rental-count" class="text-[11px] text-slate-500 mt-0.5">0 días pagados</p>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-900">Ingresos netos vs Gastos</h3>
+            <span class="text-[11px] font-medium text-slate-400">Por día</span>
+          </div>
+          <div class="relative h-60">
+            <canvas id="chart-daily"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-900">¿A dónde va tu dinero?</h3>
+            <span class="text-[11px] font-medium text-slate-400">Comisión + gastos</span>
+          </div>
+          <div class="relative h-60">
+            <canvas id="chart-breakdown"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Activity -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900">Actividad reciente</h3>
+          <button type="button" id="btn-see-all-trips" class="text-xs font-semibold text-brand-600 hover:text-brand-700">
+            Ver viajes →
+          </button>
+        </div>
+        <div id="recent-list" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- TAB: VIAJES -->
+    <section id="tab-viajes" class="tab-panel hidden space-y-4">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-lg font-bold text-slate-900">Viajes</h2>
+        <button type="button" data-quick="trip"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          Nuevo viaje
+        </button>
+      </div>
+
+      <!-- Filters -->
+      <div class="flex items-center gap-2 overflow-x-auto hide-scrollbar pb-1">
+        <select id="filter-trip-app" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-700 outline-none focus:border-brand-500">
+          <option value="all">Todas las apps</option>
+          <option value="InDrive">inDrive</option>
+          <option value="Uber">Uber</option>
+          <option value="Maxim">Maxim</option>
+          <option value="Yango">Yango</option>
+          <option value="Otro">Otro</option>
+        </select>
+        <input id="filter-trip-date" type="date"
+          class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-700 outline-none focus:border-brand-500" />
+        <button id="btn-clear-trip-filters" type="button"
+          class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-600 shrink-0 transition">
+          Limpiar
+        </button>
+      </div>
+
+      <div id="trip-filter-summary" class="text-xs font-medium text-slate-500"></div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div id="trips-list" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- TAB: COMBUSTIBLE -->
+    <section id="tab-combustible" class="tab-panel hidden space-y-4">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-lg font-bold text-slate-900">Combustible</h2>
+        <button type="button" data-quick="fuel"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          Registrar carga
+        </button>
+      </div>
+
+      <!-- Filter Pills -->
+      <div class="inline-flex bg-slate-200/70 p-1 rounded-xl gap-0.5 text-xs font-semibold" id="fuel-filter-pills">
+        <button type="button" data-fuel-filter="all" class="fuel-filter-btn px-3 py-1.5 rounded-lg transition">Todos</button>
+        <button type="button" data-fuel-filter="gas" class="fuel-filter-btn px-3 py-1.5 rounded-lg transition">Gas (GNV/GLP)</button>
+        <button type="button" data-fuel-filter="gasolina" class="fuel-filter-btn px-3 py-1.5 rounded-lg transition">Gasolina</button>
+      </div>
+
+      <!-- Gas vs Gasolina comparison bar -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+        <div class="flex items-center justify-between text-xs font-semibold">
+          <span class="text-sky-700 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+            Gas: <span id="fuel-bar-gas">S/ 0.00</span>
+          </span>
+          <span class="text-orange-700 flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+            Gasolina: <span id="fuel-bar-gasolina">S/ 0.00</span>
+          </span>
+        </div>
+        <div class="w-full h-3 rounded-full bg-slate-100 overflow-hidden flex">
+          <div id="fuel-progress-gas" class="h-full bg-sky-500 transition-all duration-300" style="width: 50%"></div>
+          <div id="fuel-progress-gasolina" class="h-full bg-orange-500 transition-all duration-300" style="width: 50%"></div>
+        </div>
+        <p id="fuel-total-caption" class="text-[11px] text-slate-500">Total histórico en combustible: S/ 0.00</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div id="fuel-list" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- TAB: GASTOS (Lavado y Alquiler) -->
+    <section id="tab-gastos" class="tab-panel hidden space-y-4">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="text-lg font-bold text-slate-900">Lavado y Alquiler</h2>
+        <div class="flex items-center gap-2">
+          <button type="button" data-quick="wash"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm transition">
+            <i data-lucide="droplets" class="w-3.5 h-3.5"></i>
+            Lavado
+          </button>
+          <button type="button" data-quick="rental"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition">
+            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+            Alquiler
+          </button>
+        </div>
+      </div>
+
+      <div class="inline-flex bg-slate-200/70 p-1 rounded-xl gap-0.5 text-xs font-semibold" id="gasto-filter-pills">
+        <button type="button" data-gasto-filter="all" class="gasto-filter-btn px-3 py-1.5 rounded-lg transition">Todos</button>
+        <button type="button" data-gasto-filter="wash" class="gasto-filter-btn px-3 py-1.5 rounded-lg transition">Lavados</button>
+        <button type="button" data-gasto-filter="rental" class="gasto-filter-btn px-3 py-1.5 rounded-lg transition">Alquiler</button>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div id="gastos-list" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- TAB: AJUSTES -->
+    <section id="tab-ajustes" class="tab-panel hidden space-y-4">
+      <h2 class="text-lg font-bold text-slate-900">Ajustes y respaldo</h2>
+
+      <!-- Cuenta y Sesión -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center shrink-0">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-slate-500">Sesión actual</p>
+            <p id="account-email-label" class="text-sm font-bold text-slate-900 truncate">Modo local (sin cuenta)</p>
+          </div>
+        </div>
+        <button id="btn-logout" type="button"
+          class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition shrink-0">
+          Ir a inicio de sesión
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-4">
+        <h3 class="text-sm font-bold text-slate-900">Valores predeterminados</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="setting-rental" class="block text-xs font-semibold text-slate-600 mb-1">Alquiler diario habitual (S/)</label>
+            <input id="setting-rental" type="number" step="0.5" min="0"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none" />
+          </div>
+          <div>
+            <label for="setting-commission" class="block text-xs font-semibold text-slate-600 mb-1">Comisión % por defecto</label>
+            <input id="setting-commission" type="number" step="0.5" min="0" max="100"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none" />
+          </div>
+        </div>
+        <button id="btn-save-settings" type="button"
+          class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
+          Guardar valores
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+        <h3 class="text-sm font-bold text-slate-900">Exportar e importar datos</h3>
+        <p class="text-xs text-slate-500">Todos tus registros se guardan en este dispositivo. Exporta un archivo para llevarlo a Excel o guardar una copia de seguridad.</p>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-export-csv" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            Exportar CSV (Excel)
+          </button>
+          <button id="btn-export-json" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            Respaldo JSON
+          </button>
+          <label class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            Importar JSON
+            <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-red-200/80 shadow-sm space-y-3">
+        <h3 class="text-sm font-bold text-red-700">Zona de limpieza</h3>
+        <p class="text-xs text-slate-500">Puedes cargar datos de ejemplo para probar la app o borrar todos los registros guardados.</p>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-load-sample" type="button"
+            class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+            Cargar datos de ejemplo
+          </button>
+          <button id="btn-wipe-all" type="button"
+            class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold transition">
+            Borrar todos los registros
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation Bar (Resumen Centered) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 glass-nav border-t border-slate-200/90 safe-nav-pb">
+    <div class="max-w-4xl mx-auto px-2 h-16 grid grid-cols-5 items-center">
+      <button type="button" data-tab="viajes" class="nav-btn flex flex-col items-center justify-center gap-1 py-1 text-slate-500 transition">
+        <i data-lucide="route" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold">Viajes</span>
+      </button>
+      <button type="button" data-tab="combustible" class="nav-btn flex flex-col items-center justify-center gap-1 py-1 text-slate-500 transition">
+        <i data-lucide="fuel" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold">Combust.</span>
+      </button>
+      <button type="button" data-tab="resumen" class="nav-btn flex flex-col items-center justify-center -mt-4 transition">
+        <div class="nav-center-icon w-12 h-12 rounded-2xl bg-brand-600 text-white shadow-lg shadow-brand-600/30 flex items-center justify-center transition">
+          <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        </div>
+        <span class="text-[10px] font-bold mt-0.5 text-brand-700">Resumen</span>
+      </button>
+      <button type="button" data-tab="gastos" class="nav-btn flex flex-col items-center justify-center gap-1 py-1 text-slate-500 transition">
+        <i data-lucide="receipt" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold">Gastos</span>
+      </button>
+      <button type="button" data-tab="ajustes" class="nav-btn flex flex-col items-center justify-center gap-1 py-1 text-slate-500 transition">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+        <span class="text-[10px] font-semibold">Ajustes</span>
+      </button>
+    </div>
+  </nav>
+
+  </div><!-- /app-shell -->
+
+  <!-- Modal: Registrar / Editar -->
+  <div id="entry-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop">
+    <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden animate-in max-h-[92vh] flex flex-col">
+      <!-- Modal Header -->
+      <div id="modal-header" class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 transition-colors duration-200">
+        <h3 id="modal-title" class="text-base font-bold text-slate-900">Nuevo registro</h3>
+        <button id="btn-close-modal" type="button" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Form -->
+      <form id="entry-form" class="px-5 py-4 space-y-3.5 overflow-y-auto flex-1">
+        <input type="hidden" id="field-id" />
+        <input type="hidden" id="field-type" value="trip" />
+
+        <div>
+          <label for="field-datetime" class="block text-xs font-semibold text-slate-600 mb-1">Fecha y hora</label>
+          <input id="field-datetime" type="datetime-local" required
+            class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none" />
+        </div>
+
+        <!-- TRIP FIELDS -->
+        <div id="fields-trip" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Aplicativo</label>
+            <input type="hidden" id="trip-app" value="InDrive" />
+            <div id="trip-app-picker" class="grid grid-cols-5 gap-1.5">
+              <button type="button" data-app-choice="InDrive" class="trip-app-btn flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl border-2 text-[10px] font-bold transition"></button>
+              <button type="button" data-app-choice="Uber" class="trip-app-btn flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl border-2 text-[10px] font-bold transition"></button>
+              <button type="button" data-app-choice="Maxim" class="trip-app-btn flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl border-2 text-[10px] font-bold transition"></button>
+              <button type="button" data-app-choice="Yango" class="trip-app-btn flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl border-2 text-[10px] font-bold transition"></button>
+              <button type="button" data-app-choice="Otro" class="trip-app-btn flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl border-2 text-[10px] font-bold transition"></button>
+            </div>
+          </div>
+
+          <div>
+            <label for="trip-payment" class="block text-xs font-semibold text-slate-600 mb-1">Método de cobro</label>
+            <select id="trip-payment"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-brand-500 outline-none bg-white">
+              <option value="Efectivo">Efectivo</option>
+              <option value="Yape/Plin">Yape / Plin</option>
+              <option value="Tarjeta/App">Tarjeta / App</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="trip-gross" class="block text-xs font-semibold text-slate-600 mb-1">Monto cobrado del viaje (S/)</label>
+            <input id="trip-gross" type="number" step="0.10" min="0" placeholder="Ej: 18.50"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-base font-bold text-slate-900 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none" />
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label for="trip-comm-value" class="text-xs font-semibold text-slate-600">Comisión del aplicativo</label>
+              <div class="inline-flex bg-slate-100 rounded-lg p-0.5 text-[11px] font-semibold">
+                <button type="button" id="btn-comm-pct" class="px-2 py-0.5 rounded-md transition">%</button>
+                <button type="button" id="btn-comm-sol" class="px-2 py-0.5 rounded-md transition">S/</button>
+              </div>
+            </div>
+            <input id="trip-comm-value" type="number" step="0.1" min="0" placeholder="Ej: 15"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 outline-none" />
+            <div id="trip-preview-box" class="flex items-center justify-between px-3 py-2.5 rounded-xl border text-xs transition-colors duration-200 bg-brand-50 border-brand-100 text-brand-800">
+              <span>Comisión: <strong id="preview-comm">S/ 0.00</strong></span>
+              <span>Neto viaje: <strong id="preview-net" class="text-sm">S/ 0.00</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- FUEL FIELDS -->
+        <div id="fields-fuel" class="hidden space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Tipo de combustible</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-fuel-kind="gas" class="fuel-kind-btn py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="flame" class="w-4 h-4"></i>
+                Gas (GNV / GLP)
+              </button>
+              <button type="button" data-fuel-kind="gasolina" class="fuel-kind-btn py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="fuel" class="w-4 h-4"></i>
+                Gasolina
+              </button>
+            </div>
+            <input type="hidden" id="fuel-kind" value="gas" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="fuel-subtype" class="block text-xs font-semibold text-slate-600 mb-1">Especificación</label>
+              <select id="fuel-subtype"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-none bg-white"></select>
+            </div>
+            <div>
+              <label for="fuel-amount" class="block text-xs font-semibold text-slate-600 mb-1">Monto gastado (S/)</label>
+              <input id="fuel-amount" type="number" step="0.10" min="0" placeholder="Ej: 25.00"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-base font-bold text-slate-900 focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="fuel-qty" class="block text-xs font-semibold text-slate-600 mb-1">Cantidad (opcional)</label>
+              <input id="fuel-qty" type="number" step="0.01" min="0" placeholder="m³ o galones"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-none" />
+            </div>
+            <div>
+              <label for="fuel-odo" class="block text-xs font-semibold text-slate-600 mb-1">Km actual (opcional)</label>
+              <input id="fuel-odo" type="number" step="1" min="0" placeholder="Ej: 84520"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- WASH FIELDS -->
+        <div id="fields-wash" class="hidden space-y-3.5">
+          <div>
+            <label for="wash-type" class="block text-xs font-semibold text-slate-600 mb-1">Tipo de lavado</label>
+            <select id="wash-type"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-violet-500 outline-none bg-white">
+              <option value="Lavado completo">Lavado completo (int. + ext.)</option>
+              <option value="Lavado exterior">Lavado exterior</option>
+              <option value="Aspirado e interior">Aspirado e interior</option>
+              <option value="Encerado / Salón">Encerado / Salón</option>
+              <option value="Otro">Otro</option>
+            </select>
+          </div>
+          <div>
+            <label for="wash-amount" class="block text-xs font-semibold text-slate-600 mb-1">Monto gastado (S/)</label>
+            <input id="wash-amount" type="number" step="0.10" min="0" placeholder="Ej: 20.00"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-base font-bold text-slate-900 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 outline-none" />
+          </div>
+        </div>
+
+        <!-- RENTAL FIELDS -->
+        <div id="fields-rental" class="hidden space-y-3.5">
+          <div>
+            <label for="rental-amount" class="block text-xs font-semibold text-slate-600 mb-1">Pago diario del alquiler (S/)</label>
+            <input id="rental-amount" type="number" step="0.50" min="0" placeholder="Ej: 70.00"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-base font-bold text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none" />
+          </div>
+        </div>
+
+        <!-- NOTE -->
+        <div>
+          <label for="field-note" class="block text-xs font-semibold text-slate-600 mb-1">Nota (opcional)</label>
+          <input id="field-note" type="text" placeholder="Ej: Plaza de Armas → Nuevo Chimbote, grifo..."
+            class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-brand-500 outline-none" />
+        </div>
+
+        <div id="form-error" class="hidden text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></div>
+
+        <div class="pt-1 flex items-center gap-2">
+          <button id="btn-delete-entry" type="button"
+            class="hidden px-3.5 py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold transition">
+            Eliminar
+          </button>
+          <button id="btn-submit-entry" type="submit"
+            class="flex-1 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white text-sm font-bold shadow-sm transition-colors duration-200">
+            Guardar registro
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl space-y-4 animate-in">
+      <div class="space-y-1">
+        <h3 id="confirm-title" class="text-base font-bold text-slate-900">Confirmar acción</h3>
+        <p id="confirm-message" class="text-xs text-slate-600"></p>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btn-confirm-cancel" type="button"
+          class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+          Cancelar
+        </button>
+        <button id="btn-confirm-ok" type="button"
+          class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden">
+    <div id="toast-inner" class="px-4 py-2.5 rounded-full bg-slate-900 text-white text-xs font-semibold shadow-lg flex items-center gap-2"></div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // CONFIGURACIÓN DE SUPABASE (para GitHub Pages + Auth + RLS)
+      // IMPORTANTE: Usa ÚNICAMENTE la clave pública "anon".
+      // NUNCA pongas la clave "service_role" en este archivo.
+      // ============================================================
+      const SUPABASE_URL = 'https://ffsdzygojkevpuyfjfhm.supabase.co';
+      const SUPABASE_ANON_KEY = 'sb_publishable_lNTwukhyXr27VEi1VVwBrA_1Z3-_QFR';
+
+      const isSupabaseConfigured = Boolean(
+        SUPABASE_URL && SUPABASE_ANON_KEY &&
+        window.supabase && typeof window.supabase.createClient === 'function'
+      );
+      const sbClient = isSupabaseConfigured
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
+
+      let currentUser = null;
+      let authMode = 'login'; // 'login' | 'signup'
+      const STORAGE_KEY = 'rutapro_taxi_state_v1';
+
+      let state = {
+        entries: [],
+        settings: {
+          defaultRental: 70,
+          defaultCommissionPct: 12
+        },
+        isDemo: false
+      };
+
+      let activeTab = 'resumen';
+      let activePeriod = '7d';
+      let fuelFilter = 'all';
+      let gastoFilter = 'all';
+      let commMode = 'pct'; // 'pct' | 'sol'
+      let chartDaily = null;
+      let chartBreakdown = null;
+      let confirmCallback = null;
+      let toastTimer = null;
+
+      // ---------- Brand Colors & Logos ----------
+      const APP_BRANDS = {
+        InDrive: {
+          label: 'inDrive',
+          short: 'InDrive',
+          bg: '#C0F11C',
+          text: '#1A2E05',
+          softBg: '#F4FDE0',
+          border: '#9ED600',
+          pillBg: '#ECFCCB',
+          pillText: '#365314',
+          svg: (sz) => `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="11" fill="#C0F11C"/><text x="20" y="25.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="16" letter-spacing="-0.8" fill="#141F04">in</text><circle cx="29.5" cy="14" r="2.2" fill="#141F04"/></svg>`
+        },
+        Uber: {
+          label: 'Uber',
+          short: 'Uber',
+          bg: '#0F172A',
+          text: '#FFFFFF',
+          softBg: '#F1F5F9',
+          border: '#0F172A',
+          pillBg: '#E2E8F0',
+          pillText: '#0F172A',
+          svg: (sz) => `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="11" fill="#0F172A"/><text x="20" y="24.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="700" font-size="12.5" letter-spacing="-0.3" fill="#FFFFFF">Uber</text></svg>`
+        },
+        Maxim: {
+          label: 'Maxim',
+          short: 'Maxim',
+          bg: '#FFCC00',
+          text: '#111827',
+          softBg: '#FEFCE8',
+          border: '#EAB308',
+          pillBg: '#FEF08A',
+          pillText: '#713F12',
+          svg: (sz) => `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="11" fill="#FFCC00"/><text x="20" y="25.5" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="900" font-size="17" letter-spacing="-0.8" fill="#111827">M</text><circle cx="29.5" cy="27.5" r="2.2" fill="#DC2626"/></svg>`
+        },
+        Yango: {
+          label: 'Yango',
+          short: 'Yango',
+          bg: '#FC3F1D',
+          text: '#FFFFFF',
+          softBg: '#FEF2F2',
+          border: '#DC2626',
+          pillBg: '#FEE2E2',
+          pillText: '#991B1B',
+          svg: (sz) => `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="11" fill="#FC3F1D"/><path d="M13 11.5L20 22.5L27 11.5" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 22.5V29.5" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/></svg>`
+        },
+        Otro: {
+          label: 'Otro',
+          short: 'Otro',
+          bg: '#475569',
+          text: '#FFFFFF',
+          softBg: '#F8FAFC',
+          border: '#475569',
+          pillBg: '#E2E8F0',
+          pillText: '#334155',
+          svg: (sz) => `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" rx="11" fill="#475569"/><path d="M12 22.5L14.2 15.8C14.7 14.4 16 13.5 17.5 13.5H22.5C24 13.5 25.3 14.4 25.8 15.8L28 22.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="10.5" y="21.5" width="19" height="6.5" rx="2.5" stroke="#FFFFFF" stroke-width="2.4"/><circle cx="15" cy="24.75" r="1.2" fill="#FFFFFF"/><circle cx="25" cy="24.75" r="1.2" fill="#FFFFFF"/></svg>`
+        }
+      };
+
+      function getAppBrand(name) {
+        return APP_BRANDS[name] || APP_BRANDS.Otro;
+      }
+
+      function updateTripAppUI(appName) {
+        const chosen = APP_BRANDS[appName] ? appName : 'Otro';
+        document.getElementById('trip-app').value = chosen;
+        const brand = getAppBrand(chosen);
+
+        document.querySelectorAll('.trip-app-btn').forEach((btn) => {
+          const key = btn.dataset.appChoice;
+          const b = getAppBrand(key);
+          const active = key === chosen;
+          btn.setAttribute('aria-label', b.label);
+          btn.setAttribute('title', b.label);
+          btn.innerHTML = key === 'Otro'
+            ? `${b.svg(28)}<span class="text-[9px] leading-none font-semibold">Otro</span>`
+            : b.svg(34);
+          if (active) {
+            btn.style.backgroundColor = b.bg;
+            btn.style.borderColor = b.border;
+            btn.style.color = b.text;
+            btn.style.boxShadow = '0 4px 10px -2px rgba(15, 23, 42, 0.18)';
+          } else {
+            btn.style.backgroundColor = '#FFFFFF';
+            btn.style.borderColor = '#E2E8F0';
+            btn.style.color = '#475569';
+            btn.style.boxShadow = 'none';
+          }
+        });
+
+        const header = document.getElementById('modal-header');
+        const preview = document.getElementById('trip-preview-box');
+        const submit = document.getElementById('btn-submit-entry');
+
+        if (header) {
+          header.style.backgroundColor = brand.softBg;
+          header.style.borderBottomColor = brand.pillBg;
+        }
+        if (preview) {
+          preview.style.backgroundColor = brand.softBg;
+          preview.style.borderColor = brand.border;
+          preview.style.color = brand.pillText;
+        }
+        if (submit) {
+          submit.style.backgroundColor = brand.bg;
+          submit.style.color = brand.text;
+        }
+      }
+
+      function resetModalAccent() {
+        const header = document.getElementById('modal-header');
+        const submit = document.getElementById('btn-submit-entry');
+        if (header) {
+          header.style.backgroundColor = '';
+          header.style.borderBottomColor = '';
+        }
+        if (submit) {
+          submit.style.backgroundColor = '';
+          submit.style.color = '';
+        }
+      }
+
+      // ---------- Helpers ----------
+      function fmtMoney(n) {
+        const val = Number(n) || 0;
+        const abs = Math.abs(val).toFixed(2);
+        return (val < 0 ? '-S/ ' : 'S/ ') + abs;
+      }
+
+      function toLocalDateTimeInput(date) {
+        const d = date ? new Date(date) : new Date();
+        const pad = (x) => String(x).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function toLocalDateKey(isoStr) {
+        const d = new Date(isoStr);
+        const pad = (x) => String(x).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      }
+
+      function fmtDateTime(isoStr) {
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleDateString('es-PE', { day: '2-digit', month: 'short' }) + ' · ' +
+          d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false });
+      }
+
+      function fmtShortDate(dateKey) {
+        const parts = dateKey.split('-');
+        if (parts.length !== 3) return dateKey;
+        return `${parts[2]}/${parts[1]}`;
+      }
+
+      function uid() {
+        return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        const inner = document.getElementById('toast-inner');
+        inner.textContent = msg;
+        el.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('hidden');
+        }, 2600);
+      }
+
+      function openConfirm(title, message, onOk) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        confirmCallback = onOk;
+        const m = document.getElementById('confirm-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        const m = document.getElementById('confirm-modal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+        confirmCallback = null;
+      }
+
+      // ---------- Sample Data ----------
+      function buildSampleEntries() {
+        const now = new Date();
+        const at = (daysAgo, hour, min) => {
+          const d = new Date(now);
+          d.setDate(d.getDate() - daysAgo);
+          d.setHours(hour, min, 0, 0);
+          return d.toISOString();
+        };
+
+        return [
+          { id: uid(), type: 'trip', datetime: at(0, 8, 25), app: 'InDrive', payment: 'Yape/Plin', gross: 14.00, commission: 1.40, commMode: 'pct', commValue: 10, note: 'Plaza de Armas → Nuevo Chimbote' },
+          { id: uid(), type: 'trip', datetime: at(0, 9, 40), app: 'Maxim', payment: 'Efectivo', gross: 18.00, commission: 1.80, commMode: 'pct', commValue: 10, note: 'MegaPlaza → El Trapecio' },
+          { id: uid(), type: 'trip', datetime: at(0, 11, 15), app: 'Uber', payment: 'Tarjeta/App', gross: 22.00, commission: 4.40, commMode: 'pct', commValue: 20, note: 'Hospital Regional → Buenos Aires' },
+          { id: uid(), type: 'trip', datetime: at(0, 13, 10), app: 'InDrive', payment: 'Efectivo', gross: 16.00, commission: 1.60, commMode: 'pct', commValue: 10, note: 'Av. José Pardo → Bruces' },
+          { id: uid(), type: 'trip', datetime: at(0, 15, 30), app: 'Maxim', payment: 'Yape/Plin', gross: 15.00, commission: 1.80, commMode: 'pct', commValue: 12, note: 'Terminal Terrestre → Centro' },
+          { id: uid(), type: 'trip', datetime: at(0, 17, 45), app: 'Yango', payment: 'Efectivo', gross: 19.00, commission: 2.28, commMode: 'pct', commValue: 12, note: 'Nuevo Chimbote → La Caleta' },
+          { id: uid(), type: 'trip', datetime: at(0, 19, 10), app: 'InDrive', payment: 'Yape/Plin', gross: 25.00, commission: 2.50, commMode: 'pct', commValue: 10, note: 'UNS → Mercado Modelo' },
+          { id: uid(), type: 'fuel', datetime: at(0, 7, 10), fuelKind: 'gas', subtype: 'GNV', amount: 22.00, qty: 13.5, odo: 84610, note: 'Grifo Av. Meiggs' },
+          { id: uid(), type: 'rental', datetime: at(0, 6, 45), amount: 70.00, note: 'Alquiler del día' },
+
+          { id: uid(), type: 'trip', datetime: at(1, 8, 10), app: 'InDrive', payment: 'Efectivo', gross: 18.00, commission: 1.80, commMode: 'pct', commValue: 10, note: 'Buenos Aires → Plaza de Armas' },
+          { id: uid(), type: 'trip', datetime: at(1, 10, 30), app: 'Maxim', payment: 'Yape/Plin', gross: 24.00, commission: 2.40, commMode: 'pct', commValue: 10, note: 'Siderperú → Nuevo Chimbote' },
+          { id: uid(), type: 'trip', datetime: at(1, 14, 20), app: 'InDrive', payment: 'Yape/Plin', gross: 15.00, commission: 1.50, commMode: 'pct', commValue: 10, note: 'MegaPlaza → Bellamar' },
+          { id: uid(), type: 'trip', datetime: at(1, 17, 50), app: 'Maxim', payment: 'Efectivo', gross: 17.00, commission: 2.04, commMode: 'pct', commValue: 12, note: 'Av. Pacífico → El Progreso' },
+          { id: uid(), type: 'trip', datetime: at(1, 19, 30), app: 'Uber', payment: 'Efectivo', gross: 26.00, commission: 5.20, commMode: 'pct', commValue: 20, note: 'Terminal → Coishco' },
+          { id: uid(), type: 'trip', datetime: at(1, 20, 40), app: 'InDrive', payment: 'Yape/Plin', gross: 22.00, commission: 2.20, commMode: 'pct', commValue: 10, note: 'Garatea → Centro Chimbote' },
+          { id: uid(), type: 'trip', datetime: at(1, 21, 50), app: 'Yango', payment: 'Efectivo', gross: 19.00, commission: 2.28, commMode: 'pct', commValue: 12, note: 'Las Brisas → Plaza de Armas' },
+          { id: uid(), type: 'fuel', datetime: at(1, 16, 0), fuelKind: 'gasolina', subtype: 'Regular', amount: 30.00, qty: 1.9, odo: 84480, note: 'Reserva de gasolina' },
+          { id: uid(), type: 'wash', datetime: at(1, 12, 15), washType: 'Lavado completo', amount: 20.00, note: 'Car wash Av. Pardo' },
+          { id: uid(), type: 'rental', datetime: at(1, 6, 50), amount: 70.00, note: 'Alquiler del día' },
+
+          { id: uid(), type: 'trip', datetime: at(2, 9, 0), app: 'InDrive', payment: 'Yape/Plin', gross: 25.00, commission: 2.50, commMode: 'pct', commValue: 10, note: 'Carrera larga Nuevo Chimbote' },
+          { id: uid(), type: 'trip', datetime: at(2, 11, 45), app: 'Maxim', payment: 'Efectivo', gross: 22.00, commission: 2.20, commMode: 'pct', commValue: 10, note: 'Servicio ejecutivo' },
+          { id: uid(), type: 'trip', datetime: at(2, 15, 20), app: 'Uber', payment: 'Tarjeta/App', gross: 24.00, commission: 4.80, commMode: 'pct', commValue: 20, note: 'Mall → Buenos Aires' },
+          { id: uid(), type: 'trip', datetime: at(2, 18, 10), app: 'InDrive', payment: 'Efectivo', gross: 20.00, commission: 2.00, commMode: 'pct', commValue: 10, note: 'Centro → Cáceres Aramayo' },
+          { id: uid(), type: 'trip', datetime: at(2, 19, 45), app: 'Yango', payment: 'Efectivo', gross: 18.00, commission: 2.16, commMode: 'pct', commValue: 12, note: 'Plaza Mayor → Miraflores Alto' },
+          { id: uid(), type: 'trip', datetime: at(2, 21, 10), app: 'Otro', payment: 'Efectivo', gross: 15.00, commission: 0.00, commMode: 'pct', commValue: 0, note: 'Carrera de calle' },
+          { id: uid(), type: 'fuel', datetime: at(2, 7, 30), fuelKind: 'gas', subtype: 'GNV', amount: 20.00, qty: 12.2, odo: 84340, note: 'Tanque lleno GNV' },
+          { id: uid(), type: 'rental', datetime: at(2, 6, 40), amount: 70.00, note: 'Alquiler del día' }
+        ];
+      }
+
+      // ---------- Persistence ----------
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Ignore storage quota / sandbox restrictions
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.entries)) {
+              state.entries = parsed.entries;
+              state.settings = Object.assign({ defaultRental: 70, defaultCommissionPct: 12 }, parsed.settings || {});
+              state.isDemo = Boolean(parsed.isDemo);
+              return;
+            }
+          }
+        } catch (err) {
+          // Fallback to sample data
+        }
+        state.entries = buildSampleEntries();
+        state.isDemo = true;
+        saveState();
+      }
+
+      // ---------- Filtering ----------
+      function filterByPeriod(entries, period) {
+        if (period === 'all') return entries.slice();
+        const now = new Date();
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        if (period === 'today') {
+          return entries.filter((e) => new Date(e.datetime).getTime() >= todayStart);
+        }
+        if (period === '7d') {
+          const start = todayStart - 6 * 24 * 60 * 60 * 1000;
+          return entries.filter((e) => new Date(e.datetime).getTime() >= start);
+        }
+        if (period === 'month') {
+          const start = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+          return entries.filter((e) => new Date(e.datetime).getTime() >= start);
+        }
+        return entries.slice();
+      }
+
+      function sortNewestFirst(entries) {
+        return entries.slice().sort((a, b) => new Date(b.datetime).getTime() - new Date(a.datetime).getTime());
+      }
+
+      // ---------- Rendering ----------
+      function renderAll() {
+        const banner = document.getElementById('demo-banner');
+        if (state.isDemo && state.entries.length > 0) {
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        renderNav();
+        renderPeriodButtons();
+        renderSummary();
+        renderTrips();
+        renderFuel();
+        renderGastos();
+        renderSettingsInputs();
+
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      function renderNav() {
+        document.querySelectorAll('.tab-panel').forEach((panel) => {
+          panel.classList.toggle('hidden', panel.id !== 'tab-' + activeTab);
+        });
+        document.querySelectorAll('.nav-btn').forEach((btn) => {
+          const tab = btn.dataset.tab;
+          const active = tab === activeTab;
+          if (tab === 'resumen') {
+            const box = btn.querySelector('.nav-center-icon');
+            const label = btn.querySelector('span');
+            if (active) {
+              box.className = 'nav-center-icon w-12 h-12 rounded-2xl bg-brand-600 text-white shadow-lg shadow-brand-600/30 flex items-center justify-center transition scale-105';
+              label.className = 'text-[10px] font-bold mt-0.5 text-brand-700';
+            } else {
+              box.className = 'nav-center-icon w-12 h-12 rounded-2xl bg-slate-800 text-white shadow-md flex items-center justify-center transition';
+              label.className = 'text-[10px] font-semibold mt-0.5 text-slate-500';
+            }
+          } else {
+            btn.classList.toggle('text-brand-600', active);
+            btn.classList.toggle('text-slate-500', !active);
+          }
+        });
+      }
+
+      function renderPeriodButtons() {
+        document.querySelectorAll('.period-btn').forEach((btn) => {
+          const active = btn.dataset.period === activePeriod;
+          btn.className = active
+            ? 'period-btn px-2.5 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition'
+            : 'period-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+        });
+      }
+
+      function renderSummary() {
+        const filtered = filterByPeriod(state.entries, activePeriod);
+        const trips = filtered.filter((e) => e.type === 'trip');
+        const fuels = filtered.filter((e) => e.type === 'fuel');
+        const washes = filtered.filter((e) => e.type === 'wash');
+        const rentals = filtered.filter((e) => e.type === 'rental');
+
+        const gross = trips.reduce((s, e) => s + (Number(e.gross) || 0), 0);
+        const commission = trips.reduce((s, e) => s + (Number(e.commission) || 0), 0);
+        const tripNet = gross - commission;
+
+        const gasTotal = fuels.filter((e) => e.fuelKind === 'gas').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const gasolinaTotal = fuels.filter((e) => e.fuelKind === 'gasolina').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const fuelTotal = gasTotal + gasolinaTotal;
+
+        const washTotal = washes.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const rentalTotal = rentals.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+        const operatingExpenses = fuelTotal + washTotal + rentalTotal;
+        const netProfit = tripNet - operatingExpenses;
+        const margin = gross > 0 ? Math.round((netProfit / gross) * 100) : 0;
+        const avgTripNet = trips.length > 0 ? tripNet / trips.length : 0;
+
+        document.getElementById('kpi-net-profit').textContent = fmtMoney(netProfit);
+        const heroCard = document.getElementById('kpi-hero-card');
+        if (heroCard) {
+          heroCard.className = netProfit < 0
+            ? 'rounded-2xl bg-gradient-to-br from-rose-700 via-red-600 to-rose-600 text-white p-5 shadow-md shadow-rose-700/15 transition-colors duration-300'
+            : 'rounded-2xl bg-gradient-to-br from-brand-700 via-brand-600 to-emerald-600 text-white p-5 shadow-md shadow-brand-700/15 transition-colors duration-300';
+        }
+        document.getElementById('kpi-profit-margin').textContent =
+          gross > 0 ? `Margen neto: ${margin}% sobre lo cobrado` : 'Registra tu primer viaje para ver el margen';
+        document.getElementById('kpi-profit-badge').textContent = `${trips.length} ${trips.length === 1 ? 'viaje' : 'viajes'}`;
+        document.getElementById('kpi-gross').textContent = fmtMoney(gross);
+        document.getElementById('kpi-commission').textContent = '-' + fmtMoney(commission);
+        document.getElementById('kpi-expenses').textContent = '-' + fmtMoney(operatingExpenses);
+
+        document.getElementById('kpi-trip-net').textContent = fmtMoney(tripNet);
+        document.getElementById('kpi-trip-avg').textContent = `Prom: ${fmtMoney(avgTripNet)}`;
+
+        document.getElementById('kpi-fuel-total').textContent = fmtMoney(fuelTotal);
+        document.getElementById('kpi-fuel-split').textContent = `Gas S/ ${gasTotal.toFixed(0)} · Gasol. S/ ${gasolinaTotal.toFixed(0)}`;
+
+        document.getElementById('kpi-wash-total').textContent = fmtMoney(washTotal);
+        document.getElementById('kpi-wash-count').textContent = `${washes.length} ${washes.length === 1 ? 'lavado' : 'lavados'}`;
+
+        document.getElementById('kpi-rental-total').textContent = fmtMoney(rentalTotal);
+        document.getElementById('kpi-rental-count').textContent = `${rentals.length} ${rentals.length === 1 ? 'día pagado' : 'días pagados'}`;
+
+        renderCharts(filtered, { commission, gasTotal, gasolinaTotal, washTotal, rentalTotal });
+        renderRecentActivity(sortNewestFirst(filtered).slice(0, 6));
+      }
+
+      function renderCharts(filtered, totals) {
+        if (typeof Chart === 'undefined') return;
+
+        // Daily bar chart
+        const dayMap = {};
+        filtered.forEach((e) => {
+          const key = toLocalDateKey(e.datetime);
+          if (!dayMap[key]) dayMap[key] = { income: 0, expense: 0 };
+          if (e.type === 'trip') {
+            dayMap[key].income += (Number(e.gross) || 0) - (Number(e.commission) || 0);
+          } else {
+            dayMap[key].expense += Number(e.amount) || 0;
+          }
+        });
+        const sortedDays = Object.keys(dayMap).sort();
+        const labels = sortedDays.length > 0 ? sortedDays.map(fmtShortDate) : ['Sin datos'];
+        const incomes = sortedDays.length > 0 ? sortedDays.map((k) => Number(dayMap[k].income.toFixed(2))) : [0];
+        const expenses = sortedDays.length > 0 ? sortedDays.map((k) => Number(dayMap[k].expense.toFixed(2))) : [0];
+
+        const dailyCtx = document.getElementById('chart-daily').getContext('2d');
+        if (chartDaily) chartDaily.destroy();
+        chartDaily = new Chart(dailyCtx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'Ingreso neto (S/)',
+                data: incomes,
+                backgroundColor: '#10b981',
+                borderRadius: 6,
+                maxBarThickness: 28
+              },
+              {
+                label: 'Gastos (S/)',
+                data: expenses,
+                backgroundColor: '#f59e0b',
+                borderRadius: 6,
+                maxBarThickness: 28
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11, family: 'Inter' } } },
+              tooltip: {
+                callbacks: {
+                  label: (ctx) => `${ctx.dataset.label}: S/ ${Number(ctx.raw).toFixed(2)}`
+                }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+              y: {
+                beginAtZero: true,
+                grid: { color: '#f1f5f9' },
+                ticks: { font: { size: 11 }, callback: (v) => 'S/' + v }
+              }
+            }
+          }
+        });
+
+        // Breakdown doughnut
+        const bdValues = [
+          Number(totals.commission.toFixed(2)),
+          Number(totals.gasTotal.toFixed(2)),
+          Number(totals.gasolinaTotal.toFixed(2)),
+          Number(totals.washTotal.toFixed(2)),
+          Number(totals.rentalTotal.toFixed(2))
+        ];
+        const bdSum = bdValues.reduce((a, b) => a + b, 0);
+        const bdCtx = document.getElementById('chart-breakdown').getContext('2d');
+        if (chartBreakdown) chartBreakdown.destroy();
+        chartBreakdown = new Chart(bdCtx, {
+          type: 'doughnut',
+          data: {
+            labels: bdSum > 0 ? ['Comisión app', 'Gas', 'Gasolina', 'Lavado', 'Alquiler'] : ['Sin gastos aún'],
+            datasets: [{
+              data: bdSum > 0 ? bdValues : [1],
+              backgroundColor: bdSum > 0
+                ? ['#ef4444', '#0ea5e9', '#f97316', '#8b5cf6', '#f59e0b']
+                : ['#e2e8f0'],
+              borderWidth: 2,
+              borderColor: '#ffffff'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11, family: 'Inter' } } },
+              tooltip: {
+                enabled: bdSum > 0,
+                callbacks: {
+                  label: (ctx) => `${ctx.label}: S/ ${Number(ctx.raw).toFixed(2)}`
+                }
+              }
+            }
+          }
+        });
+      }
+
+      function entryRowHtml(e) {
+        let iconBg = 'bg-brand-100 text-brand-700';
+        let icon = 'route';
+        let title = '';
+        let subtitle = '';
+        let amountText = '';
+        let amountClass = 'text-brand-700';
+
+        let leadingHtml = '';
+        let titleHtml = '';
+        if (e.type === 'trip') {
+          const brand = getAppBrand(e.app);
+          const net = (Number(e.gross) || 0) - (Number(e.commission) || 0);
+          leadingHtml = `<div class="w-10 h-10 rounded-xl overflow-hidden shadow-sm shrink-0">${brand.svg(40)}</div>`;
+          titleHtml = `<span class="text-sm font-semibold text-slate-900">${escapeHtml(e.payment || 'Viaje')}</span>`;
+          subtitle = `Cobrado ${fmtMoney(e.gross)} · Com. ${fmtMoney(e.commission)} · ${fmtDateTime(e.datetime)}`;
+          if (e.note) subtitle += ` · ${escapeHtml(e.note)}`;
+          amountText = '+' + fmtMoney(net);
+          amountClass = 'text-brand-700';
+        } else if (e.type === 'fuel') {
+          const isGas = e.fuelKind === 'gas';
+          iconBg = isGas ? 'bg-sky-100 text-sky-700' : 'bg-orange-100 text-orange-700';
+          icon = isGas ? 'flame' : 'fuel';
+          title = `${isGas ? 'Gas' : 'Gasolina'}${e.subtype ? ' (' + escapeHtml(e.subtype) + ')' : ''}`;
+          const parts = [fmtDateTime(e.datetime)];
+          if (e.qty) parts.push(`${e.qty} ${isGas ? 'm³' : 'gal'}`);
+          if (e.odo) parts.push(`${e.odo} km`);
+          if (e.note) parts.push(escapeHtml(e.note));
+          subtitle = parts.join(' · ');
+          amountText = '-' + fmtMoney(e.amount);
+          amountClass = 'text-slate-800';
+        } else if (e.type === 'wash') {
+          iconBg = 'bg-violet-100 text-violet-700';
+          icon = 'droplets';
+          title = escapeHtml(e.washType || 'Lavado de auto');
+          subtitle = fmtDateTime(e.datetime) + (e.note ? ' · ' + escapeHtml(e.note) : '');
+          amountText = '-' + fmtMoney(e.amount);
+          amountClass = 'text-slate-800';
+        } else if (e.type === 'rental') {
+          iconBg = 'bg-amber-100 text-amber-700';
+          icon = 'key-round';
+          title = 'Pago diario de alquiler';
+          subtitle = fmtDateTime(e.datetime) + (e.note ? ' · ' + escapeHtml(e.note) : '');
+          amountText = '-' + fmtMoney(e.amount);
+          amountClass = 'text-slate-800';
+        }
+
+        if (!leadingHtml) {
+          leadingHtml = `<div class="w-10 h-10 rounded-xl ${iconBg} flex items-center justify-center shrink-0"><i data-lucide="${icon}" class="w-4 h-4"></i></div>`;
+        }
+        if (!titleHtml) {
+          titleHtml = `<span class="text-sm font-semibold text-slate-900">${title}</span>`;
+        }
+
+        return `
+          <button type="button" data-edit-id="${escapeHtml(e.id)}"
+            class="entry-row w-full px-4 py-3 flex items-center gap-3 hover:bg-slate-50 active:bg-slate-100 text-left transition">
+            ${leadingHtml}
+            <div class="min-w-0 flex-1">
+              <p class="truncate flex items-center">${titleHtml}</p>
+              <p class="text-[11px] text-slate-500 truncate">${subtitle}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-sm font-bold ${amountClass}">${amountText}</p>
+              <p class="text-[10px] text-slate-400">Editar</p>
+            </div>
+          </button>
+        `;
+      }
+
+      function emptyStateHtml(msg) {
+        return `<div class="px-4 py-10 text-center text-xs text-slate-400">${escapeHtml(msg)}</div>`;
+      }
+
+      function renderRecentActivity(list) {
+        const el = document.getElementById('recent-list');
+        el.innerHTML = list.length ? list.map(entryRowHtml).join('') : emptyStateHtml('No hay movimientos en este período.');
+      }
+
+      function renderTrips() {
+        const appFilter = document.getElementById('filter-trip-app').value;
+        const dateFilter = document.getElementById('filter-trip-date').value;
+        let list = sortNewestFirst(state.entries.filter((e) => e.type === 'trip'));
+
+        if (appFilter !== 'all') list = list.filter((e) => e.app === appFilter);
+        if (dateFilter) list = list.filter((e) => toLocalDateKey(e.datetime) === dateFilter);
+
+        const totalGross = list.reduce((s, e) => s + (Number(e.gross) || 0), 0);
+        const totalComm = list.reduce((s, e) => s + (Number(e.commission) || 0), 0);
+        document.getElementById('trip-filter-summary').textContent =
+          `${list.length} ${list.length === 1 ? 'viaje' : 'viajes'} · Cobrado: ${fmtMoney(totalGross)} · Comisión: ${fmtMoney(totalComm)} · Neto: ${fmtMoney(totalGross - totalComm)}`;
+
+        const el = document.getElementById('trips-list');
+        el.innerHTML = list.length ? list.map(entryRowHtml).join('') : emptyStateHtml('No se encontraron viajes con este filtro.');
+      }
+
+      function renderFuel() {
+        document.querySelectorAll('.fuel-filter-btn').forEach((btn) => {
+          const active = btn.dataset.fuelFilter === fuelFilter;
+          btn.className = active
+            ? 'fuel-filter-btn px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition'
+            : 'fuel-filter-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+        });
+
+        const allFuel = sortNewestFirst(state.entries.filter((e) => e.type === 'fuel'));
+        const gasTotal = allFuel.filter((e) => e.fuelKind === 'gas').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const gasolinaTotal = allFuel.filter((e) => e.fuelKind === 'gasolina').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const sum = gasTotal + gasolinaTotal;
+        const gasPct = sum > 0 ? Math.round((gasTotal / sum) * 100) : 50;
+        const gasolinaPct = sum > 0 ? 100 - gasPct : 50;
+
+        document.getElementById('fuel-bar-gas').textContent = fmtMoney(gasTotal);
+        document.getElementById('fuel-bar-gasolina').textContent = fmtMoney(gasolinaTotal);
+        document.getElementById('fuel-progress-gas').style.width = gasPct + '%';
+        document.getElementById('fuel-progress-gasolina').style.width = gasolinaPct + '%';
+        document.getElementById('fuel-total-caption').textContent =
+          sum > 0
+            ? `Total en combustible: ${fmtMoney(sum)} (${gasPct}% Gas · ${gasolinaPct}% Gasolina)`
+            : 'Aún no registras cargas de combustible.';
+
+        const filtered = fuelFilter === 'all' ? allFuel : allFuel.filter((e) => e.fuelKind === fuelFilter);
+        document.getElementById('fuel-list').innerHTML =
+          filtered.length ? filtered.map(entryRowHtml).join('') : emptyStateHtml('Sin cargas de combustible registradas.');
+      }
+
+      function renderGastos() {
+        document.querySelectorAll('.gasto-filter-btn').forEach((btn) => {
+          const active = btn.dataset.gastoFilter === gastoFilter;
+          btn.className = active
+            ? 'gasto-filter-btn px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-sm transition'
+            : 'gasto-filter-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+        });
+
+        let list = sortNewestFirst(state.entries.filter((e) => e.type === 'wash' || e.type === 'rental'));
+        if (gastoFilter !== 'all') list = list.filter((e) => e.type === gastoFilter);
+
+        document.getElementById('gastos-list').innerHTML =
+          list.length ? list.map(entryRowHtml).join('') : emptyStateHtml('Aún no hay registros de lavado ni alquiler.');
+      }
+
+      function renderSettingsInputs() {
+        document.getElementById('setting-rental').value = state.settings.defaultRental;
+        document.getElementById('setting-commission').value = state.settings.defaultCommissionPct;
+      }
+
+      // ---------- Modal Logic ----------
+      function updateFuelSubtypes(kind, selectedValue) {
+        const sel = document.getElementById('fuel-subtype');
+        const options = kind === 'gas'
+          ? ['GNV', 'GLP']
+          : ['Regular', 'Premium', '90', '95', '97'];
+        sel.innerHTML = options.map((o) => `<option value="${o}">${o}</option>`).join('');
+        if (selectedValue && options.includes(selectedValue)) sel.value = selectedValue;
+
+        document.querySelectorAll('.fuel-kind-btn').forEach((btn) => {
+          const active = btn.dataset.fuelKind === kind;
+          if (btn.dataset.fuelKind === 'gas') {
+            btn.className = active
+              ? 'fuel-kind-btn py-2.5 px-3 rounded-xl border border-sky-500 bg-sky-50 text-sky-800 text-xs font-bold flex items-center justify-center gap-1.5 transition'
+              : 'fuel-kind-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-semibold flex items-center justify-center gap-1.5 transition';
+          } else {
+            btn.className = active
+              ? 'fuel-kind-btn py-2.5 px-3 rounded-xl border border-orange-500 bg-orange-50 text-orange-800 text-xs font-bold flex items-center justify-center gap-1.5 transition'
+              : 'fuel-kind-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-semibold flex items-center justify-center gap-1.5 transition';
+          }
+        });
+        document.getElementById('fuel-kind').value = kind;
+      }
+
+      function updateCommModeUI() {
+        const btnPct = document.getElementById('btn-comm-pct');
+        const btnSol = document.getElementById('btn-comm-sol');
+        btnPct.className = commMode === 'pct'
+          ? 'px-2 py-0.5 rounded-md bg-white text-slate-900 shadow-sm transition'
+          : 'px-2 py-0.5 rounded-md text-slate-500 transition';
+        btnSol.className = commMode === 'sol'
+          ? 'px-2 py-0.5 rounded-md bg-white text-slate-900 shadow-sm transition'
+          : 'px-2 py-0.5 rounded-md text-slate-500 transition';
+        updateTripPreview();
+      }
+
+      function updateTripPreview() {
+        const gross = Number(document.getElementById('trip-gross').value) || 0;
+        const val = Number(document.getElementById('trip-comm-value').value) || 0;
+        const comm = commMode === 'pct' ? gross * (val / 100) : val;
+        const net = gross - comm;
+        document.getElementById('preview-comm').textContent = fmtMoney(comm);
+        document.getElementById('preview-net').textContent = fmtMoney(net);
+      }
+
+      function setModalType(type) {
+        document.getElementById('field-type').value = type;
+        ['trip', 'fuel', 'wash', 'rental'].forEach((t) => {
+          document.getElementById('fields-' + t).classList.toggle('hidden', t !== type);
+        });
+        document.getElementById('form-error').classList.add('hidden');
+      }
+
+      function openModal(type, existingEntry) {
+        const form = document.getElementById('entry-form');
+        form.reset();
+        document.getElementById('form-error').classList.add('hidden');
+
+        const isEdit = Boolean(existingEntry);
+        const modalType = isEdit ? existingEntry.type : (type || 'trip');
+
+        const typeTitles = {
+          trip: isEdit ? 'Editar viaje' : 'Nuevo viaje',
+          fuel: isEdit ? 'Editar combustible' : 'Nueva carga de combustible',
+          wash: isEdit ? 'Editar lavado' : 'Nuevo lavado',
+          rental: isEdit ? 'Editar alquiler' : 'Pago diario de alquiler'
+        };
+        document.getElementById('modal-title').textContent = typeTitles[modalType] || (isEdit ? 'Editar registro' : 'Nuevo registro');
+        document.getElementById('btn-delete-entry').classList.toggle('hidden', !isEdit);
+        document.getElementById('field-id').value = isEdit ? existingEntry.id : '';
+        document.getElementById('field-datetime').value = toLocalDateTimeInput(isEdit ? existingEntry.datetime : new Date());
+        document.getElementById('field-note').value = isEdit ? (existingEntry.note || '') : '';
+
+        setModalType(modalType);
+
+        resetModalAccent();
+        if (isEdit) {
+          if (existingEntry.type === 'trip') {
+            updateTripAppUI(existingEntry.app || 'InDrive');
+            document.getElementById('trip-payment').value = existingEntry.payment || 'Efectivo';
+            document.getElementById('trip-gross').value = existingEntry.gross;
+            commMode = existingEntry.commMode || 'sol';
+            document.getElementById('trip-comm-value').value =
+              existingEntry.commValue !== undefined ? existingEntry.commValue : existingEntry.commission;
+          } else if (existingEntry.type === 'fuel') {
+            updateFuelSubtypes(existingEntry.fuelKind || 'gas', existingEntry.subtype);
+            document.getElementById('fuel-amount').value = existingEntry.amount;
+            document.getElementById('fuel-qty').value = existingEntry.qty || '';
+            document.getElementById('fuel-odo').value = existingEntry.odo || '';
+          } else if (existingEntry.type === 'wash') {
+            document.getElementById('wash-type').value = existingEntry.washType || 'Lavado completo';
+            document.getElementById('wash-amount').value = existingEntry.amount;
+          } else if (existingEntry.type === 'rental') {
+            document.getElementById('rental-amount').value = existingEntry.amount;
+          }
+        } else {
+          commMode = 'pct';
+          document.getElementById('trip-comm-value').value = state.settings.defaultCommissionPct;
+          document.getElementById('rental-amount').value = state.settings.defaultRental;
+          updateFuelSubtypes('gas', 'GNV');
+          if (modalType === 'trip') {
+            updateTripAppUI('InDrive');
+          }
+        }
+
+        updateCommModeUI();
+
+        const modal = document.getElementById('entry-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      function closeModal() {
+        const modal = document.getElementById('entry-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function showFormError(msg) {
+        const el = document.getElementById('form-error');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+
+      // ---------- Export / Import ----------
+      function downloadFile(content, filename, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportCSV() {
+        const header = ['Fecha', 'Tipo', 'Detalle', 'Pago', 'Cobrado_Bruto', 'Comision', 'Ingreso_Neto', 'Gasto', 'Cantidad', 'Odometro', 'Nota'];
+        const rows = sortNewestFirst(state.entries).map((e) => {
+          const d = new Date(e.datetime).toLocaleString('es-PE');
+          if (e.type === 'trip') {
+            const net = (Number(e.gross) || 0) - (Number(e.commission) || 0);
+            return [d, 'Viaje', e.app, e.payment, e.gross, e.commission, net.toFixed(2), '', '', '', e.note || ''];
+          }
+          if (e.type === 'fuel') {
+            return [d, 'Combustible', `${e.fuelKind === 'gas' ? 'Gas' : 'Gasolina'} ${e.subtype || ''}`.trim(), '', '', '', '', e.amount, e.qty || '', e.odo || '', e.note || ''];
+          }
+          if (e.type === 'wash') {
+            return [d, 'Lavado', e.washType || '', '', '', '', '', e.amount, '', '', e.note || ''];
+          }
+          return [d, 'Alquiler', 'Pago diario', '', '', '', '', e.amount, '', '', e.note || ''];
+        });
+        const csv = [header, ...rows]
+          .map((row) => row.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+          .join('\n');
+        downloadFile('\uFEFF' + csv, `rutapro_taxi_${toLocalDateKey(new Date().toISOString())}.csv`, 'text/csv;charset=utf-8');
+        showToast('CSV exportado');
+      }
+
+      // ---------- Event Listeners ----------
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.dataset.tab;
+          renderAll();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      document.getElementById('btn-see-all-trips').addEventListener('click', () => {
+        activeTab = 'viajes';
+        renderAll();
+      });
+
+      document.querySelectorAll('.period-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activePeriod = btn.dataset.period;
+          renderPeriodButtons();
+          renderSummary();
+          if (window.lucide) window.lucide.createIcons();
+        });
+      });
+
+      document.querySelectorAll('[data-quick]').forEach((btn) => {
+        btn.addEventListener('click', () => openModal(btn.dataset.quick));
+      });
+
+      document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+      document.getElementById('entry-modal').addEventListener('click', (ev) => {
+        if (ev.target.id === 'entry-modal') closeModal();
+      });
+
+      document.querySelectorAll('.trip-app-btn').forEach((btn) => {
+        btn.addEventListener('click', () => updateTripAppUI(btn.dataset.appChoice));
+      });
+
+      document.querySelectorAll('.fuel-kind-btn').forEach((btn) => {
+        btn.addEventListener('click', () => updateFuelSubtypes(btn.dataset.fuelKind));
+      });
+
+      document.getElementById('btn-comm-pct').addEventListener('click', () => {
+        commMode = 'pct';
+        updateCommModeUI();
+      });
+      document.getElementById('btn-comm-sol').addEventListener('click', () => {
+        commMode = 'sol';
+        updateCommModeUI();
+      });
+      document.getElementById('trip-gross').addEventListener('input', updateTripPreview);
+      document.getElementById('trip-comm-value').addEventListener('input', updateTripPreview);
+
+      // Edit delegation
+      document.addEventListener('click', (ev) => {
+        const row = ev.target.closest('[data-edit-id]');
+        if (!row) return;
+        const id = row.dataset.editId;
+        const entry = state.entries.find((x) => x.id === id);
+        if (entry) openModal(entry.type, entry);
+      });
+
+      // Save entry
+      document.getElementById('entry-form').addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const id = document.getElementById('field-id').value;
+        const type = document.getElementById('field-type').value;
+        const dtRaw = document.getElementById('field-datetime').value;
+        const datetime = dtRaw ? new Date(dtRaw).toISOString() : new Date().toISOString();
+        const note = document.getElementById('field-note').value.trim();
+
+        let record = null;
+        if (type === 'trip') {
+          const gross = Number(document.getElementById('trip-gross').value);
+          const commValue = Number(document.getElementById('trip-comm-value').value) || 0;
+          if (!gross || gross <= 0) return showFormError('Ingresa un monto cobrado mayor a 0.');
+          const commission = Number((commMode === 'pct' ? gross * (commValue / 100) : commValue).toFixed(2));
+          if (commission < 0 || commission > gross) return showFormError('La comisión no puede superar el monto cobrado.');
+          record = {
+            id: id || uid(),
+            type: 'trip',
+            datetime,
+            app: document.getElementById('trip-app').value,
+            payment: document.getElementById('trip-payment').value,
+            gross: Number(gross.toFixed(2)),
+            commission,
+            commMode,
+            commValue,
+            note
+          };
+        } else if (type === 'fuel') {
+          const amount = Number(document.getElementById('fuel-amount').value);
+          if (!amount || amount <= 0) return showFormError('Ingresa el monto gastado en combustible.');
+          const qtyRaw = document.getElementById('fuel-qty').value;
+          const odoRaw = document.getElementById('fuel-odo').value;
+          record = {
+            id: id || uid(),
+            type: 'fuel',
+            datetime,
+            fuelKind: document.getElementById('fuel-kind').value,
+            subtype: document.getElementById('fuel-subtype').value,
+            amount: Number(amount.toFixed(2)),
+            qty: qtyRaw ? Number(qtyRaw) : null,
+            odo: odoRaw ? Number(odoRaw) : null,
+            note
+          };
+        } else if (type === 'wash') {
+          const amount = Number(document.getElementById('wash-amount').value);
+          if (!amount || amount <= 0) return showFormError('Ingresa el monto gastado en el lavado.');
+          record = {
+            id: id || uid(),
+            type: 'wash',
+            datetime,
+            washType: document.getElementById('wash-type').value,
+            amount: Number(amount.toFixed(2)),
+            note
+          };
+        } else if (type === 'rental') {
+          const amount = Number(document.getElementById('rental-amount').value);
+          if (!amount || amount <= 0) return showFormError('Ingresa el monto pagado del alquiler.');
+          record = {
+            id: id || uid(),
+            type: 'rental',
+            datetime,
+            amount: Number(amount.toFixed(2)),
+            note
+          };
+        }
+
+        if (id) {
+          const idx = state.entries.findIndex((x) => x.id === id);
+          if (idx >= 0) state.entries[idx] = record;
+          showToast('Registro actualizado');
+        } else {
+          state.entries.push(record);
+          showToast('Registro guardado');
+        }
+
+        saveState();
+        pushEntryToSupabase(record);
+        closeModal();
+        renderAll();
+      });
+
+      // Delete entry
+      document.getElementById('btn-delete-entry').addEventListener('click', () => {
+        const id = document.getElementById('field-id').value;
+        if (!id) return;
+        openConfirm('Eliminar registro', '¿Seguro que deseas eliminar este registro?', () => {
+          state.entries = state.entries.filter((x) => x.id !== id);
+          saveState();
+          deleteEntryFromSupabase(id);
+          closeModal();
+          renderAll();
+          showToast('Registro eliminado');
+        });
+      });
+
+      // Filters
+      document.getElementById('filter-trip-app').addEventListener('change', () => {
+        renderTrips();
+        if (window.lucide) window.lucide.createIcons();
+      });
+      document.getElementById('filter-trip-date').addEventListener('change', () => {
+        renderTrips();
+        if (window.lucide) window.lucide.createIcons();
+      });
+      document.getElementById('btn-clear-trip-filters').addEventListener('click', () => {
+        document.getElementById('filter-trip-app').value = 'all';
+        document.getElementById('filter-trip-date').value = '';
+        renderTrips();
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      document.querySelectorAll('.fuel-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          fuelFilter = btn.dataset.fuelFilter;
+          renderFuel();
+          if (window.lucide) window.lucide.createIcons();
+        });
+      });
+
+      document.querySelectorAll('.gasto-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          gastoFilter = btn.dataset.gastoFilter;
+          renderGastos();
+          if (window.lucide) window.lucide.createIcons();
+        });
+      });
+
+      // Settings
+      document.getElementById('btn-save-settings').addEventListener('click', () => {
+        const rental = Number(document.getElementById('setting-rental').value);
+        const comm = Number(document.getElementById('setting-commission').value);
+        if (rental >= 0) state.settings.defaultRental = rental;
+        if (comm >= 0 && comm <= 100) state.settings.defaultCommissionPct = comm;
+        saveState();
+        pushSettingsToSupabase();
+        showToast('Valores predeterminados guardados');
+      });
+
+      document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        downloadFile(JSON.stringify(state, null, 2), `rutapro_respaldo_${toLocalDateKey(new Date().toISOString())}.json`, 'application/json');
+        showToast('Respaldo JSON descargado');
+      });
+
+      document.getElementById('input-import-json').addEventListener('change', (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || !Array.isArray(parsed.entries)) {
+              return showToast('Archivo JSON inválido');
+            }
+            state.entries = parsed.entries;
+            if (parsed.settings) state.settings = Object.assign(state.settings, parsed.settings);
+            state.isDemo = Boolean(parsed.isDemo);
+            saveState();
+            renderAll();
+            showToast('Datos importados correctamente');
+          } catch (err) {
+            showToast('No se pudo leer el archivo');
+          }
+        };
+        reader.readAsText(file);
+        ev.target.value = '';
+      });
+
+      document.getElementById('btn-clear-demo').addEventListener('click', () => {
+        openConfirm('Borrar datos de ejemplo', 'Se eliminarán los registros de prueba para que empieces desde cero.', () => {
+          state.entries = [];
+          state.isDemo = false;
+          saveState();
+          renderAll();
+          showToast('Listo para empezar desde cero');
+        });
+      });
+
+      document.getElementById('btn-load-sample').addEventListener('click', () => {
+        openConfirm('Cargar datos de ejemplo', 'Esto reemplazará tus registros actuales por datos de demostración.', () => {
+          state.entries = buildSampleEntries();
+          state.isDemo = true;
+          saveState();
+          renderAll();
+          showToast('Datos de ejemplo cargados');
+        });
+      });
+
+      document.getElementById('btn-wipe-all').addEventListener('click', () => {
+        openConfirm('Borrar todos los registros', 'Esta acción eliminará todos los viajes y gastos guardados en este dispositivo.', () => {
+          state.entries = [];
+          state.isDemo = false;
+          saveState();
+          renderAll();
+          showToast('Todos los registros eliminados');
+        });
+      });
+
+      // Confirm modal buttons
+      document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirm);
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+        const fn = confirmCallback;
+        closeConfirm();
+        if (fn) fn();
+      });
+      document.getElementById('confirm-modal').addEventListener('click', (ev) => {
+        if (ev.target.id === 'confirm-modal') closeConfirm();
+      });
+
+      // ---------- Auth & Supabase Sync Helpers ----------
+      function showAuthScreen() {
+        document.getElementById('auth-screen').classList.remove('hidden');
+        document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('auth-config-note').classList.toggle('hidden', isSupabaseConfigured);
+        document.getElementById('btn-continue-local').classList.toggle('hidden', isSupabaseConfigured);
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      function showAppShell() {
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('app-shell').classList.remove('hidden');
+        const label = document.getElementById('account-email-label');
+        const logoutBtn = document.getElementById('btn-logout');
+        if (currentUser) {
+          label.textContent = currentUser.email || 'Cuenta conectada';
+          logoutBtn.textContent = 'Cerrar sesión';
+        } else {
+          label.textContent = 'Modo local (sin cuenta)';
+          logoutBtn.textContent = 'Ir a inicio de sesión';
+        }
+      }
+
+      function setAuthMessage(text, isError) {
+        const el = document.getElementById('auth-message');
+        el.textContent = text;
+        el.className = isError
+          ? 'text-xs font-medium rounded-xl px-3 py-2 border bg-red-50 border-red-200 text-red-700'
+          : 'text-xs font-medium rounded-xl px-3 py-2 border bg-emerald-50 border-emerald-200 text-emerald-800';
+        el.classList.remove('hidden');
+      }
+
+      async function syncFromSupabase() {
+        if (!sbClient || !currentUser) return;
+        try {
+          const { data: rows, error } = await sbClient
+            .from('taxi_entries')
+            .select('id, data')
+            .order('created_at', { ascending: false });
+          if (!error && Array.isArray(rows)) {
+            state.entries = rows.map((r) => Object.assign({}, r.data, { id: r.id }));
+            state.isDemo = false;
+          }
+          const { data: cfg } = await sbClient
+            .from('taxi_settings')
+            .select('default_rental, default_commission_pct')
+            .eq('user_id', currentUser.id)
+            .maybeSingle();
+          if (cfg) {
+            state.settings.defaultRental = Number(cfg.default_rental) || 70;
+            state.settings.defaultCommissionPct = Number(cfg.default_commission_pct) || 12;
+          }
+          saveState();
+          renderAll();
+        } catch (err) {
+          showToast('Error al sincronizar datos');
+        }
+      }
+
+      async function pushEntryToSupabase(record) {
+        if (!sbClient || !currentUser) return;
+        const { error } = await sbClient.from('taxi_entries').upsert({
+          id: record.id,
+          user_id: currentUser.id,
+          type: record.type,
+          entry_datetime: record.datetime,
+          data: record
+        });
+        if (error) showToast('No se pudo guardar en la nube');
+      }
+
+      async function deleteEntryFromSupabase(id) {
+        if (!sbClient || !currentUser) return;
+        const { error } = await sbClient.from('taxi_entries').delete().eq('id', id).eq('user_id', currentUser.id);
+        if (error) showToast('No se pudo eliminar en la nube');
+      }
+
+      async function pushSettingsToSupabase() {
+        if (!sbClient || !currentUser) return;
+        const { error } = await sbClient.from('taxi_settings').upsert({
+          user_id: currentUser.id,
+          default_rental: state.settings.defaultRental,
+          default_commission_pct: state.settings.defaultCommissionPct
+        });
+        if (error) showToast('No se pudo guardar ajustes en la nube');
+      }
+
+      // Auth tab toggle
+      document.getElementById('auth-tab-login').addEventListener('click', () => {
+        authMode = 'login';
+        document.getElementById('auth-tab-login').className = 'py-2 rounded-lg bg-white text-slate-900 shadow-sm transition';
+        document.getElementById('auth-tab-signup').className = 'py-2 rounded-lg text-slate-500 hover:text-slate-800 transition';
+        document.getElementById('btn-auth-submit').textContent = 'Ingresar';
+        document.getElementById('auth-message').classList.add('hidden');
+      });
+
+      document.getElementById('auth-tab-signup').addEventListener('click', () => {
+        authMode = 'signup';
+        document.getElementById('auth-tab-signup').className = 'py-2 rounded-lg bg-white text-slate-900 shadow-sm transition';
+        document.getElementById('auth-tab-login').className = 'py-2 rounded-lg text-slate-500 hover:text-slate-800 transition';
+        document.getElementById('btn-auth-submit').textContent = 'Crear cuenta';
+        document.getElementById('auth-message').classList.add('hidden');
+      });
+
+      document.getElementById('auth-form').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        if (!isSupabaseConfigured) {
+          setAuthMessage('Primero configura SUPABASE_URL y SUPABASE_ANON_KEY en index.html, o usa el modo local abajo.', true);
+          return;
+        }
+        const email = document.getElementById('auth-email').value.trim();
+        const password = document.getElementById('auth-password').value;
+        const btn = document.getElementById('btn-auth-submit');
+        btn.disabled = true;
+
+        try {
+          if (authMode === 'login') {
+            const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+            if (error) {
+              setAuthMessage(error.message || 'Correo o contraseña incorrectos.', true);
+            } else if (data && data.user) {
+              currentUser = data.user;
+              showAppShell();
+              await syncFromSupabase();
+              showToast('Sesión iniciada');
+            }
+          } else {
+            const { data, error } = await sbClient.auth.signUp({ email, password });
+            if (error) {
+              setAuthMessage(error.message || 'No se pudo crear la cuenta.', true);
+            } else if (data && data.session && data.user) {
+              currentUser = data.user;
+              state.entries = [];
+              state.isDemo = false;
+              showAppShell();
+              await syncFromSupabase();
+              showToast('Cuenta creada');
+            } else {
+              setAuthMessage('Cuenta creada. Revisa tu correo para confirmar tu cuenta y luego inicia sesión.', false);
+            }
+          }
+        } catch (err) {
+          setAuthMessage('Ocurrió un error al conectar con Supabase.', true);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.getElementById('btn-continue-local').addEventListener('click', () => {
+        currentUser = null;
+        showAppShell();
+        loadState();
+        renderAll();
+      });
+
+      document.getElementById('btn-logout').addEventListener('click', async () => {
+        if (sbClient && currentUser) {
+          await sbClient.auth.signOut();
+        }
+        currentUser = null;
+        document.getElementById('auth-message').classList.add('hidden');
+        document.getElementById('auth-form').reset();
+        showAuthScreen();
+      });
+
+      // Init
+      loadState();
+      if (isSupabaseConfigured) {
+        sbClient.auth.getSession().then(async ({ data }) => {
+          if (data && data.session && data.session.user) {
+            currentUser = data.session.user;
+            showAppShell();
+            await syncFromSupabase();
+          } else {
+            showAuthScreen();
+          }
+        }).catch(() => showAuthScreen());
+      } else {
+        showAppShell();
+        renderAll();
+      }
+    })();
+  </script>
+</body>
+</html>
