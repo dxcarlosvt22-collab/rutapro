@@ -422,16 +422,21 @@
     <section id="tab-gastos" class="tab-panel hidden space-y-4">
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <h2 class="text-lg font-bold text-slate-900">Lavado y Alquiler</h2>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
           <button type="button" data-quick="wash"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm transition">
+            class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm transition">
             <i data-lucide="droplets" class="w-3.5 h-3.5"></i>
             Lavado
           </button>
           <button type="button" data-quick="rental"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition">
+            class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition">
             <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
             Alquiler
+          </button>
+          <button type="button" data-quick="extra"
+            class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition">
+            <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i>
+            + Extra
           </button>
         </div>
       </div>
@@ -467,6 +472,7 @@
         <button type="button" data-gasto-filter="all" class="gasto-filter-btn px-3 py-1.5 rounded-lg transition">Todos</button>
         <button type="button" data-gasto-filter="wash" class="gasto-filter-btn px-3 py-1.5 rounded-lg transition">Lavados</button>
         <button type="button" data-gasto-filter="rental" class="gasto-filter-btn px-3 py-1.5 rounded-lg transition">Alquiler</button>
+        <button type="button" data-gasto-filter="extra" class="gasto-filter-btn px-3 py-1.5 rounded-lg transition">Extras</button>
       </div>
 
       <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
@@ -826,6 +832,26 @@
             <label for="rental-amount" class="block text-xs font-semibold text-slate-600 mb-1">Pago diario del alquiler (S/)</label>
             <input id="rental-amount" type="number" step="0.50" min="0" placeholder="Ej: 55.00"
               class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-base font-bold text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none" />
+          </div>
+        </div>
+
+        <!-- EXTRA EXPENSE FIELDS -->
+        <div id="fields-extra" class="hidden space-y-3.5">
+          <div>
+            <label for="extra-category" class="block text-xs font-semibold text-slate-600 mb-1">Categoría del gasto</label>
+            <select id="extra-category"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-rose-500 outline-none bg-white">
+              <option value="Compra / Accesorio">Compra / Accesorio</option>
+              <option value="Mantenimiento / Repuesto">Mantenimiento / Repuesto</option>
+              <option value="Peaje / Estacionamiento">Peaje / Estacionamiento</option>
+              <option value="Multa / Trámite">Multa / Trámite</option>
+              <option value="Otro gasto">Otro gasto</option>
+            </select>
+          </div>
+          <div>
+            <label for="extra-amount" class="block text-xs font-semibold text-slate-600 mb-1">Monto gastado (S/)</label>
+            <input id="extra-amount" type="number" step="0.10" min="0" placeholder="Ej: 35.00"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-base font-bold text-slate-900 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 outline-none" />
           </div>
         </div>
 
@@ -1327,10 +1353,12 @@
         const gasolinaTotal = fuels.filter((e) => e.fuelKind === 'gasolina').reduce((s, e) => s + (Number(e.amount) || 0), 0);
         const fuelTotal = gasTotal + gasolinaTotal;
 
+        const extras = filtered.filter((e) => e.type === 'extra');
         const washTotal = washes.reduce((s, e) => s + (Number(e.amount) || 0), 0);
         const rentalTotal = rentals.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const extrasTotal = extras.reduce((s, e) => s + (Number(e.amount) || 0), 0);
 
-        const operatingExpenses = fuelTotal + washTotal + rentalTotal;
+        const operatingExpenses = fuelTotal + washTotal + rentalTotal + extrasTotal;
         const netProfit = tripNet - operatingExpenses;
         const margin = gross > 0 ? Math.round((netProfit / gross) * 100) : 0;
         const avgTripNet = trips.length > 0 ? tripNet / trips.length : 0;
@@ -1364,7 +1392,7 @@
         // Barra de punto de equilibrio
         const useProjectedRental = activePeriod === 'today' && rentalTotal === 0 && (Number(state.settings.defaultRental) || 0) > 0;
         const effectiveRental = useProjectedRental ? (Number(state.settings.defaultRental) || 0) : rentalTotal;
-        const beTarget = round2(effectiveRental + fuelTotal + washTotal);
+        const beTarget = round2(effectiveRental + fuelTotal + washTotal + extrasTotal);
         const bePct = beTarget > 0 ? Math.min(100, Math.round((tripNet / beTarget) * 100)) : (tripNet > 0 ? 100 : 0);
         const beDiff = round2(tripNet - beTarget);
         const beCovered = beTarget > 0 ? tripNet >= beTarget : tripNet > 0;
@@ -1380,7 +1408,7 @@
           const rentalLabel = useProjectedRental
             ? `Alquiler est. ${fmtMoney(effectiveRental)}`
             : `Alquiler ${fmtMoney(effectiveRental)}`;
-          const otherCosts = round2(fuelTotal + washTotal);
+          const otherCosts = round2(fuelTotal + washTotal + extrasTotal);
           beSub.textContent = otherCosts > 0
             ? `${rentalLabel} + Comb./Lav. ${fmtMoney(otherCosts)}`
             : rentalLabel;
@@ -1405,7 +1433,7 @@
           }
         }
 
-        renderCharts(filtered, { commission, gasTotal, gasolinaTotal, washTotal, rentalTotal });
+        renderCharts(filtered, { commission, gasTotal, gasolinaTotal, washTotal, rentalTotal, extrasTotal });
         renderRecentActivity(sortNewestFirst(filtered).slice(0, 6));
       }
 
@@ -1479,7 +1507,8 @@
           Number(totals.gasTotal.toFixed(2)),
           Number(totals.gasolinaTotal.toFixed(2)),
           Number(totals.washTotal.toFixed(2)),
-          Number(totals.rentalTotal.toFixed(2))
+          Number(totals.rentalTotal.toFixed(2)),
+          Number((totals.extrasTotal || 0).toFixed(2))
         ];
         const bdSum = bdValues.reduce((a, b) => a + b, 0);
         const bdCtx = document.getElementById('chart-breakdown').getContext('2d');
@@ -1487,11 +1516,11 @@
         chartBreakdown = new Chart(bdCtx, {
           type: 'doughnut',
           data: {
-            labels: bdSum > 0 ? ['Comisión app', 'Gas', 'Gasolina', 'Lavado', 'Alquiler'] : ['Sin gastos aún'],
+            labels: bdSum > 0 ? ['Comisión app', 'Gas', 'Gasolina', 'Lavado', 'Alquiler', 'Extras'] : ['Sin gastos aún'],
             datasets: [{
               data: bdSum > 0 ? bdValues : [1],
               backgroundColor: bdSum > 0
-                ? ['#ef4444', '#0ea5e9', '#f97316', '#8b5cf6', '#f59e0b']
+                ? ['#ef4444', '#0ea5e9', '#f97316', '#8b5cf6', '#f59e0b', '#f43f5e']
                 : ['#e2e8f0'],
               borderWidth: 2,
               borderColor: '#ffffff'
@@ -1556,6 +1585,13 @@
           iconBg = 'bg-amber-100 text-amber-700';
           icon = 'key-round';
           title = 'Pago diario de alquiler';
+          subtitle = fmtDateTime(e.datetime) + (e.note ? ' · ' + escapeHtml(e.note) : '');
+          amountText = '-' + fmtMoney(e.amount);
+          amountClass = 'text-slate-800';
+        } else if (e.type === 'extra') {
+          iconBg = 'bg-rose-100 text-rose-700';
+          icon = 'shopping-bag';
+          title = escapeHtml(e.category || 'Gasto extra');
           subtitle = fmtDateTime(e.datetime) + (e.note ? ' · ' + escapeHtml(e.note) : '');
           amountText = '-' + fmtMoney(e.amount);
           amountClass = 'text-slate-800';
@@ -1647,11 +1683,11 @@
             : 'gasto-filter-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
         });
 
-        let list = sortNewestFirst(state.entries.filter((e) => e.type === 'wash' || e.type === 'rental'));
+        let list = sortNewestFirst(state.entries.filter((e) => e.type === 'wash' || e.type === 'rental' || e.type === 'extra'));
         if (gastoFilter !== 'all') list = list.filter((e) => e.type === gastoFilter);
 
         document.getElementById('gastos-list').innerHTML =
-          list.length ? list.map(entryRowHtml).join('') : emptyStateHtml('Aún no hay registros de lavado ni alquiler.');
+          list.length ? list.map(entryRowHtml).join('') : emptyStateHtml('Aún no hay gastos registrados en este filtro.');
 
         renderRentalCalendar();
       }
@@ -1785,7 +1821,7 @@
 
       function setModalType(type) {
         document.getElementById('field-type').value = type;
-        ['trip', 'fuel', 'wash', 'rental'].forEach((t) => {
+        ['trip', 'fuel', 'wash', 'rental', 'extra'].forEach((t) => {
           document.getElementById('fields-' + t).classList.toggle('hidden', t !== type);
         });
         document.getElementById('form-error').classList.add('hidden');
@@ -1803,7 +1839,8 @@
           trip: isEdit ? 'Editar viaje' : 'Nuevo viaje',
           fuel: isEdit ? 'Editar combustible' : 'Nueva carga de combustible',
           wash: isEdit ? 'Editar lavado' : 'Nuevo lavado',
-          rental: isEdit ? 'Editar alquiler' : 'Pago diario de alquiler'
+          rental: isEdit ? 'Editar alquiler' : 'Pago diario de alquiler',
+          extra: isEdit ? 'Editar gasto extra' : 'Nuevo gasto extra'
         };
         document.getElementById('modal-title').textContent = typeTitles[modalType] || (isEdit ? 'Editar registro' : 'Nuevo registro');
         document.getElementById('btn-delete-entry').classList.toggle('hidden', !isEdit);
@@ -1833,6 +1870,9 @@
             document.getElementById('wash-amount').value = existingEntry.amount;
           } else if (existingEntry.type === 'rental') {
             document.getElementById('rental-amount').value = existingEntry.amount;
+          } else if (existingEntry.type === 'extra') {
+            document.getElementById('extra-category').value = existingEntry.category || 'Compra / Accesorio';
+            document.getElementById('extra-amount').value = existingEntry.amount;
           }
         } else {
           commMode = 'pct';
@@ -1895,6 +1935,9 @@
           }
           if (e.type === 'wash') {
             return [d, 'Lavado', e.washType || '', '', '', '', '', e.amount, '', '', e.note || ''];
+          }
+          if (e.type === 'extra') {
+            return [d, 'Gasto extra', e.category || 'Otro', '', '', '', '', e.amount, '', '', e.note || ''];
           }
           return [d, 'Alquiler', 'Pago diario', '', '', '', '', e.amount, '', '', e.note || ''];
         });
@@ -2041,6 +2084,17 @@
             id: id || uid(),
             type: 'rental',
             datetime,
+            amount: Number(amount.toFixed(2)),
+            note
+          };
+        } else if (type === 'extra') {
+          const amount = Number(document.getElementById('extra-amount').value);
+          if (!amount || amount <= 0) return showFormError('Ingresa el monto del gasto extra.');
+          record = {
+            id: id || uid(),
+            type: 'extra',
+            datetime,
+            category: document.getElementById('extra-category').value,
             amount: Number(amount.toFixed(2)),
             note
           };
