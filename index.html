@@ -407,6 +407,33 @@
         </div>
       </div>
 
+      <!-- Calendario de Pagos de Alquiler -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Calendario de alquiler</h3>
+            <p id="rental-cal-summary" class="text-[11px] font-medium text-slate-500">0 días pagados · S/ 0.00</p>
+          </div>
+          <div class="flex items-center gap-1">
+            <button id="btn-cal-prev" type="button" aria-label="Mes anterior"
+              class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <span id="rental-cal-month" class="text-xs font-bold text-slate-800 min-w-[108px] text-center capitalize"></span>
+            <button id="btn-cal-next" type="button" aria-label="Mes siguiente"
+              class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center transition">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-400">
+          <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+        </div>
+        <div id="rental-cal-grid" class="grid grid-cols-7 gap-1.5"></div>
+        <p class="text-[10px] text-slate-400">Toca un día sin marcar para registrar el alquiler de esa fecha, o uno con ✓ para editarlo.</p>
+      </div>
+
       <div class="inline-flex bg-slate-200/70 p-1 rounded-xl gap-0.5 text-xs font-semibold" id="gasto-filter-pills">
         <button type="button" data-gasto-filter="all" class="gasto-filter-btn px-3 py-1.5 rounded-lg transition">Todos</button>
         <button type="button" data-gasto-filter="wash" class="gasto-filter-btn px-3 py-1.5 rounded-lg transition">Lavados</button>
@@ -666,7 +693,7 @@
         <div id="fields-rental" class="hidden space-y-3.5">
           <div>
             <label for="rental-amount" class="block text-xs font-semibold text-slate-600 mb-1">Pago diario del alquiler (S/)</label>
-            <input id="rental-amount" type="number" step="0.50" min="0" placeholder="Ej: 70.00"
+            <input id="rental-amount" type="number" step="0.50" min="0" placeholder="Ej: 55.00"
               class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-base font-bold text-slate-900 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none" />
           </div>
         </div>
@@ -746,7 +773,7 @@
       let state = {
         entries: [],
         settings: {
-          defaultRental: 70,
+          defaultRental: 55,
           defaultCommissionPct: 12
         },
         isDemo: false
@@ -756,6 +783,8 @@
       let activePeriod = '7d';
       let fuelFilter = 'all';
       let gastoFilter = 'all';
+      let calYear = new Date().getFullYear();
+      let calMonth = new Date().getMonth();
       let commMode = 'pct'; // 'pct' | 'sol'
       let chartDaily = null;
       let chartBreakdown = null;
@@ -974,8 +1003,8 @@
           { id: uid(), type: 'trip', datetime: at(0, 15, 30), app: 'Maxim', payment: 'Yape/Plin', gross: 15.00, commission: 1.80, commMode: 'pct', commValue: 12, note: 'Terminal Terrestre → Centro' },
           { id: uid(), type: 'trip', datetime: at(0, 17, 45), app: 'Yango', payment: 'Efectivo', gross: 19.00, commission: 2.28, commMode: 'pct', commValue: 12, note: 'Nuevo Chimbote → La Caleta' },
           { id: uid(), type: 'trip', datetime: at(0, 19, 10), app: 'InDrive', payment: 'Yape/Plin', gross: 25.00, commission: 2.50, commMode: 'pct', commValue: 10, note: 'UNS → Mercado Modelo' },
-          { id: uid(), type: 'fuel', datetime: at(0, 7, 10), fuelKind: 'gas', subtype: 'GNV', amount: 22.00, qty: 13.5, odo: 84610, note: 'Grifo Av. Meiggs' },
-          { id: uid(), type: 'rental', datetime: at(0, 6, 45), amount: 70.00, note: 'Alquiler del día' },
+          { id: uid(), type: 'fuel', datetime: at(0, 7, 10), fuelKind: 'gas', subtype: 'GLP', amount: 22.00, qty: 13.5, odo: 84610, note: 'Grifo Av. Meiggs' },
+          { id: uid(), type: 'rental', datetime: at(0, 6, 45), amount: 55.00, note: 'Alquiler del día' },
 
           { id: uid(), type: 'trip', datetime: at(1, 8, 10), app: 'InDrive', payment: 'Efectivo', gross: 18.00, commission: 1.80, commMode: 'pct', commValue: 10, note: 'Buenos Aires → Plaza de Armas' },
           { id: uid(), type: 'trip', datetime: at(1, 10, 30), app: 'Maxim', payment: 'Yape/Plin', gross: 24.00, commission: 2.40, commMode: 'pct', commValue: 10, note: 'Siderperú → Nuevo Chimbote' },
@@ -984,9 +1013,9 @@
           { id: uid(), type: 'trip', datetime: at(1, 19, 30), app: 'Uber', payment: 'Efectivo', gross: 26.00, commission: 5.20, commMode: 'pct', commValue: 20, note: 'Terminal → Coishco' },
           { id: uid(), type: 'trip', datetime: at(1, 20, 40), app: 'InDrive', payment: 'Yape/Plin', gross: 22.00, commission: 2.20, commMode: 'pct', commValue: 10, note: 'Garatea → Centro Chimbote' },
           { id: uid(), type: 'trip', datetime: at(1, 21, 50), app: 'Yango', payment: 'Efectivo', gross: 19.00, commission: 2.28, commMode: 'pct', commValue: 12, note: 'Las Brisas → Plaza de Armas' },
-          { id: uid(), type: 'fuel', datetime: at(1, 16, 0), fuelKind: 'gasolina', subtype: 'Regular', amount: 30.00, qty: 1.9, odo: 84480, note: 'Reserva de gasolina' },
+          { id: uid(), type: 'fuel', datetime: at(1, 16, 0), fuelKind: 'gasolina', subtype: 'Premium', amount: 30.00, qty: 1.9, odo: 84480, note: 'Reserva de gasolina' },
           { id: uid(), type: 'wash', datetime: at(1, 12, 15), washType: 'Lavado completo', amount: 20.00, note: 'Car wash Av. Pardo' },
-          { id: uid(), type: 'rental', datetime: at(1, 6, 50), amount: 70.00, note: 'Alquiler del día' },
+          { id: uid(), type: 'rental', datetime: at(1, 6, 50), amount: 55.00, note: 'Alquiler del día' },
 
           { id: uid(), type: 'trip', datetime: at(2, 9, 0), app: 'InDrive', payment: 'Yape/Plin', gross: 25.00, commission: 2.50, commMode: 'pct', commValue: 10, note: 'Carrera larga Nuevo Chimbote' },
           { id: uid(), type: 'trip', datetime: at(2, 11, 45), app: 'Maxim', payment: 'Efectivo', gross: 22.00, commission: 2.20, commMode: 'pct', commValue: 10, note: 'Servicio ejecutivo' },
@@ -994,8 +1023,8 @@
           { id: uid(), type: 'trip', datetime: at(2, 18, 10), app: 'InDrive', payment: 'Efectivo', gross: 20.00, commission: 2.00, commMode: 'pct', commValue: 10, note: 'Centro → Cáceres Aramayo' },
           { id: uid(), type: 'trip', datetime: at(2, 19, 45), app: 'Yango', payment: 'Efectivo', gross: 18.00, commission: 2.16, commMode: 'pct', commValue: 12, note: 'Plaza Mayor → Miraflores Alto' },
           { id: uid(), type: 'trip', datetime: at(2, 21, 10), app: 'Otro', payment: 'Efectivo', gross: 15.00, commission: 0.00, commMode: 'pct', commValue: 0, note: 'Carrera de calle' },
-          { id: uid(), type: 'fuel', datetime: at(2, 7, 30), fuelKind: 'gas', subtype: 'GNV', amount: 20.00, qty: 12.2, odo: 84340, note: 'Tanque lleno GNV' },
-          { id: uid(), type: 'rental', datetime: at(2, 6, 40), amount: 70.00, note: 'Alquiler del día' }
+          { id: uid(), type: 'fuel', datetime: at(2, 7, 30), fuelKind: 'gas', subtype: 'GLP', amount: 20.00, qty: 12.2, odo: 84340, note: 'Tanque lleno GLP' },
+          { id: uid(), type: 'rental', datetime: at(2, 6, 40), amount: 55.00, note: 'Alquiler del día' }
         ];
       }
 
@@ -1015,7 +1044,7 @@
             const parsed = JSON.parse(raw);
             if (parsed && Array.isArray(parsed.entries)) {
               state.entries = parsed.entries;
-              state.settings = Object.assign({ defaultRental: 70, defaultCommissionPct: 12 }, parsed.settings || {});
+              state.settings = Object.assign({ defaultRental: 55, defaultCommissionPct: 12 }, parsed.settings || {});
               state.isDemo = Boolean(parsed.isDemo);
               return;
             }
@@ -1402,6 +1431,63 @@
 
         document.getElementById('gastos-list').innerHTML =
           list.length ? list.map(entryRowHtml).join('') : emptyStateHtml('Aún no hay registros de lavado ni alquiler.');
+
+        renderRentalCalendar();
+      }
+
+      function renderRentalCalendar() {
+        const monthEl = document.getElementById('rental-cal-month');
+        const summaryEl = document.getElementById('rental-cal-summary');
+        const gridEl = document.getElementById('rental-cal-grid');
+        if (!monthEl || !summaryEl || !gridEl) return;
+
+        const firstDay = new Date(calYear, calMonth, 1);
+        const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+        // Monday-based offset: JS Sunday=0 -> 6, Mon=1 -> 0, ...
+        const startOffset = (firstDay.getDay() + 6) % 7;
+
+        monthEl.textContent = firstDay.toLocaleDateString('es-PE', { month: 'long', year: 'numeric' });
+
+        // Map local date key -> first rental entry (and count/sum for month)
+        const paidByDate = {};
+        let monthTotal = 0;
+        state.entries.forEach((e) => {
+          if (e.type !== 'rental') return;
+          const d = new Date(e.datetime);
+          if (d.getFullYear() === calYear && d.getMonth() === calMonth) {
+            const key = toLocalDateKey(e.datetime);
+            if (!paidByDate[key]) paidByDate[key] = e;
+            monthTotal += Number(e.amount) || 0;
+          }
+        });
+        const paidDays = Object.keys(paidByDate).length;
+        summaryEl.textContent = `${paidDays} ${paidDays === 1 ? 'día pagado' : 'días pagados'} · ${fmtMoney(monthTotal)}`;
+
+        const todayKey = toLocalDateKey(new Date().toISOString());
+        const pad = (x) => String(x).padStart(2, '0');
+        let html = '';
+
+        for (let i = 0; i < startOffset; i++) {
+          html += '<div></div>';
+        }
+        for (let day = 1; day <= daysInMonth; day++) {
+          const key = `${calYear}-${pad(calMonth + 1)}-${pad(day)}`;
+          const entry = paidByDate[key];
+          const isToday = key === todayKey;
+          if (entry) {
+            html += `<button type="button" data-cal-edit="${escapeHtml(entry.id)}" aria-label="Día ${day} pagado"
+              class="relative aspect-square rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs flex flex-col items-center justify-center shadow-sm transition active:scale-95 ${isToday ? 'ring-2 ring-brand-300 ring-offset-1' : ''}">
+              <span class="leading-none">${day}</span>
+              <span class="text-[9px] leading-none mt-0.5 text-emerald-100">✓</span>
+            </button>`;
+          } else {
+            html += `<button type="button" data-cal-date="${key}" aria-label="Registrar alquiler día ${day}"
+              class="aspect-square rounded-xl ${isToday ? 'bg-amber-50 border-2 border-amber-400 text-amber-900 font-bold' : 'bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-600 font-medium'} text-xs flex flex-col items-center justify-center transition active:scale-95">
+              <span>${day}</span>
+            </button>`;
+          }
+        }
+        gridEl.innerHTML = html;
       }
 
       function renderSettingsInputs() {
@@ -1413,10 +1499,14 @@
       function updateFuelSubtypes(kind, selectedValue) {
         const sel = document.getElementById('fuel-subtype');
         const options = kind === 'gas'
-          ? ['GNV', 'GLP']
-          : ['Regular', 'Premium', '90', '95', '97'];
+          ? ['GLP', 'GNV']
+          : ['Premium', 'Regular', '90', '95', '97'];
         sel.innerHTML = options.map((o) => `<option value="${o}">${o}</option>`).join('');
-        if (selectedValue && options.includes(selectedValue)) sel.value = selectedValue;
+        if (selectedValue && options.includes(selectedValue)) {
+          sel.value = selectedValue;
+        } else {
+          sel.value = options[0];
+        }
 
         document.querySelectorAll('.fuel-kind-btn').forEach((btn) => {
           const active = btn.dataset.fuelKind === kind;
@@ -1508,7 +1598,7 @@
           commMode = 'pct';
           document.getElementById('trip-comm-value').value = state.settings.defaultCommissionPct;
           document.getElementById('rental-amount').value = state.settings.defaultRental;
-          updateFuelSubtypes('gas', 'GNV');
+          updateFuelSubtypes('gas', 'GLP');
           if (modalType === 'trip') {
             updateTripAppUI('InDrive');
           }
@@ -1760,6 +1850,35 @@
         });
       });
 
+      document.getElementById('btn-cal-prev').addEventListener('click', () => {
+        calMonth -= 1;
+        if (calMonth < 0) { calMonth = 11; calYear -= 1; }
+        renderRentalCalendar();
+      });
+
+      document.getElementById('btn-cal-next').addEventListener('click', () => {
+        calMonth += 1;
+        if (calMonth > 11) { calMonth = 0; calYear += 1; }
+        renderRentalCalendar();
+      });
+
+      document.getElementById('rental-cal-grid').addEventListener('click', (ev) => {
+        const editBtn = ev.target.closest('[data-cal-edit]');
+        if (editBtn) {
+          const entry = state.entries.find((x) => x.id === editBtn.dataset.calEdit);
+          if (entry) openModal('rental', entry);
+          return;
+        }
+        const dateBtn = ev.target.closest('[data-cal-date]');
+        if (dateBtn) {
+          const dateKey = dateBtn.dataset.calDate;
+          openModal('rental');
+          const now = new Date();
+          const pad = (x) => String(x).padStart(2, '0');
+          document.getElementById('field-datetime').value = `${dateKey}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        }
+      });
+
       // Settings
       document.getElementById('btn-save-settings').addEventListener('click', () => {
         const rental = Number(document.getElementById('setting-rental').value);
@@ -1893,7 +2012,7 @@
             .eq('user_id', currentUser.id)
             .maybeSingle();
           if (cfg) {
-            state.settings.defaultRental = Number(cfg.default_rental) || 70;
+            state.settings.defaultRental = Number(cfg.default_rental) || 55;
             state.settings.defaultCommissionPct = Number(cfg.default_commission_pct) || 12;
           }
           saveState();
